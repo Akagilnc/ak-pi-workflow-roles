@@ -7,7 +7,7 @@ import { randomUUID } from "node:crypto";
 import { basename, join } from "node:path";
 import { lstat, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 
-import { filedTicketNumber, sessionFileOf, subjectDirectoryOfRun } from "../role-run-placement.ts";
+import { sessionFileOf, subjectDirectoryOfRun, ticketNumberOfSubjectDirectory } from "../role-run-placement.ts";
 
 import {
   TERMINAL_COURT_ATTEMPT_FIELD,
@@ -238,7 +238,7 @@ export function filedIdentity(
   filed: readonly TerminalReceiptRef[] = [],
 ): Pick<TerminalResult, "ticket" | "receipts" | "runId"> {
   const subjectDirectory = subjectDirectoryOfRun(runDirectory);
-  const ticket = filedTicketNumber(runDirectory);
+  const ticket = ticketNumberOfSubjectDirectory(subjectDirectory);
   const runId = runIdFromRunDirectory(runDirectory);
   return {
     ...(runId && { runId }),

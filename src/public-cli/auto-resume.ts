@@ -67,6 +67,10 @@ export async function presentSeatVolume(
   if (dir) await presentTerminal(seat.terminal, { ...io, omitFailureStderrDiagnostic: true }, dir, delivery);
 }
 
+function presentReceiptErrors(terminal: TerminalResult, io: CliIo): void {
+  for (const row of receiptErrorRows(terminal)) (io.callerDiagnostic ?? io.stderr)(`${row}\n`);
+}
+
 export async function presentTerminal(terminal: TerminalResult, io: CliIo, runDirectory: string, delivery: VolumeDelivery = "returned"): Promise<void> {
   // Presentation consumes a settled report; it never reopens dispatch or
   // replaces the host's cause, identity or open details.
@@ -77,7 +81,7 @@ export async function presentTerminal(terminal: TerminalResult, io: CliIo, runDi
         const write = io.stdout === discardStdout ? io.callerDiagnostic ?? io.stderr : io.stdout;
         write(`${runIdRow(terminal.runId)}\n`);
       }
-      for (const row of receiptErrorRows(terminal)) (io.callerDiagnostic ?? io.stderr)(`${row}\n`);
+      presentReceiptErrors(terminal, io);
     }
     if (delivery !== "discarded" && io.stderr !== discardStdout && (terminal.roleOutcome.kind === "failure" || terminal.roleOutcome.kind === "no_receipt")) {
       presentFailureDiagnostic(terminal, io);
@@ -416,7 +420,8 @@ export async function runWithAutoResumeLoop<
         stoppedResult = result;
         break;
       }
-      if (terminal) await presentTerminal(terminal, options.io, options.admitted.runDirectory, "discarded");
+      if (terminal?.receiptErrors?.length) await besidePresentation(options.admitted.runDirectory, options.io,
+        "retry receipt errors", () => presentReceiptErrors(terminal, options.io));
     } else {
       if (autoResumeAttempts >= limit) {
         endReason = "auto-resume budget exhausted";

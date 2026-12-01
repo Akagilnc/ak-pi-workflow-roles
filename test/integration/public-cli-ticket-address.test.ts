@@ -15,7 +15,7 @@ import { runAkRole, type CliResult } from "../../src/public-cli/cli.ts";
 import { runDirectoryOfSessionFile } from "../../src/role-run-placement.ts";
 import { readTicketProgressLines } from "../../src/ticket-progress.ts";
 import { withHermeticHome, withOutsideTempRoot } from "../helpers/environment-fixtures.ts";
-import { captureIo, seedGitProject } from "../helpers/failure-settlement-kit.ts";
+import { captureIo, seedGitProject, solePrintedRunId } from "../helpers/failure-settlement-kit.ts";
 import { readPageSync } from "../../src/run-dossier.ts";
 import { seedPublicSeat } from "../helpers/passing-review-host.ts";
 import { packageRoot } from "../helpers/pi-test-harness.ts";
@@ -122,10 +122,18 @@ async function legCount(home: string): Promise<number> {
 }
 
 test("resume by id continues the session; the terminal names the leg and each sealed receipt", async () => {
-  await withTicketProject(async ({ ticketDirectory, turns, call }) => {
+  await withTicketProject(async ({ ticketDirectory, turns, call, captured }) => {
     const one = ruling({ note: "one" });
     const two = ruling({ note: "two" });
-    const first = await call(["judge", "--model", SEAT_MODEL, "review"], () => one);
+    const empty = await call(["judge", "--model", SEAT_MODEL, "nothing"], undefined, { boundTicketNumber: TICKET });
+    assert.equal(empty.terminal?.roleOutcome.kind, "no_receipt");
+    assert.equal(empty.terminal?.ticket, TICKET);
+    assert.equal(empty.terminal?.receipts, undefined);
+    const id = solePrintedRunId(captured.stdout);
+    assert.equal(empty.terminal?.runId, id);
+    assert.equal(turns[0]!.leg, `${id}@judge`);
+    captured.stdout.length = 0;
+    const first = await call(["resume", id], () => one);
     assert.equal(first.exitCode, 0);
     const firstRow = seatRows(ticketDirectory, "judge").at(-1)!;
     assert.equal(firstRow.round, "1");
@@ -136,12 +144,11 @@ test("resume by id continues the session; the terminal names the leg and each se
       [{ round: "1", receipt: firstRow.receipt }],
     );
     assert.equal(existsSync(first.terminal!.receipts![0]!.receipt), true);
-    const id = turns[0]!.leg.split("@")[0]!;
     assert.equal(first.terminal?.runId, id);
     // A progress row from before the upgrade still counts toward the seat's next round.
     const progress = join(ticketDirectory, "current.jsonl");
     await writeFile(progress, JSON.stringify({ ...firstRow, for: "legacy#1" }) + "\n");
-    const second = await call(["resume", first.terminal.runId], () => two);
+    const second = await call(["resume", solePrintedRunId(captured.stdout)], () => two);
     assert.equal(second.exitCode, 0);
     assert.equal(turns.at(-1)?.leg, turns[0]?.leg);
     const rows = seatRows(ticketDirectory, "judge");
@@ -150,31 +157,28 @@ test("resume by id continues the session; the terminal names the leg and each se
     assert.deepEqual(second.terminal.roleOutcome.payloads, [two]);
     assert.deepEqual(second.terminal.receipts, [{ round: "2", receipt: join(ticketDirectory, rows[1]!.receipt) }]);
     assert.deepEqual(second.terminal.submissions, [one, two]);
-
-    // A leg that files nothing still has an id.
-    const empty = await call(["new", "judge", "--model", SEAT_MODEL, "nothing"], undefined, { boundTicketNumber: TICKET });
-    assert.equal(empty.terminal?.roleOutcome.kind, "no_receipt");
-    assert.equal(empty.terminal?.ticket, TICKET);
-    assert.equal(empty.terminal?.receipts, undefined);
-    assert.equal(empty.terminal?.runId, turns.at(-1)!.leg.split("@")[0]);
   });
 });
 
 test("an unbound leg keeps its id when filed alongside another leg of the same seat", async () => {
-  await withTicketProject(async ({ home, project, ticketDirectory, turns, call }) => {
-    const a = await call(["judge", "--model", SEAT_MODEL, "leg A"], () => ruling());
+  await withTicketProject(async ({ home, project, ticketDirectory, turns, call, captured }) => {
+    await call(["judge", "--model", SEAT_MODEL, "leg A"], () => ruling());
+    const idA = solePrintedRunId(captured.stdout);
+    captured.stdout.length = 0;
     const b = await call(["new", "judge", "--model", SEAT_MODEL, "leg B"]);
     const legB = turns.at(-1)!;
     assert.equal(b.terminal?.roleOutcome.kind, "no_receipt");
     assert.equal(relative(ticketDirectory, legB.sessionFile).startsWith(".."), true);
-    const filed = await call(["resume", b.terminal!.runId!], () => ruling());
+    const idB = solePrintedRunId(captured.stdout);
+    assert.equal(legB.leg, `${idB}@judge`);
+    const filed = await call(["resume", idB], () => ruling());
     assert.equal(filed.terminal?.ticket, TICKET);
     assert.equal(existsSync(join(ticketDirectory, "runs", legB.leg)), true);
 
     // A worktree of the same repository addresses the same book.
     const worktree = join(home, "work-tree");
     execFileSync("git", ["worktree", "add", "-q", worktree], { cwd: project });
-    for (const id of [a.terminal!.runId!, b.terminal!.runId!]) {
+    for (const id of [idA, idB]) {
       const before = turns.length;
       await call(["resume", id], undefined, { cwd: worktree });
       assert.equal(turns.length, before + 1);

@@ -30,6 +30,12 @@ export function captureIo() {
   };
 }
 
+export function solePrintedRunId(stdout: readonly string[]): string {
+  const rows = stdout.join("").split("\n").filter(row => row.startsWith("run\t"));
+  assert.equal(rows.length, 1, `expected one final run row, got ${JSON.stringify(rows)}`);
+  return JSON.parse(rows[0]!.slice(4));
+}
+
 export function seedGitProject(root: string): void {
   seedGitRepository(root);
   execFileSync("git", ["config", "user.email", "fail@test.local"], { cwd: root });

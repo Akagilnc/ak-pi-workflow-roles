@@ -511,7 +511,7 @@ export function persistAdmittedAuditedLeg(
       && (sourceRunPath === undefined || current.sourceRunPath === sourceRunPath)
       && (auditorSubject === undefined || current.auditorSubject === auditorSubject);
     if (unchanged) return undefined;
-    const { for: _replaced, auditedReceipt: _priorSeal, ...rest } = current;
+    const { auditedReceipt: _priorSeal, ...rest } = current;
     return {
       ...rest,
       ...(sourceRunPath === undefined ? {} : { sourceRunPath }),
