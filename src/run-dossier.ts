@@ -109,8 +109,7 @@ export function readStateControlRowsSync(runDirectory: string): readonly Record<
     text = readFileSync(join(runDirectory, RUN_STATE_FILE), "utf8");
   } catch (error) {
     if (isMissingPathError(error)) return [];
-    const fault = (error as NodeJS.ErrnoException).code ?? (error as Error).name;
-    throw new Error(`${RUN_STATE_FILE} is unreadable (${fault}): ${runDirectory}`);
+    throw error;
   }
   const { records, diagnostics: [first] } = parseSitianRecordText(text);
   if (first !== undefined) {
