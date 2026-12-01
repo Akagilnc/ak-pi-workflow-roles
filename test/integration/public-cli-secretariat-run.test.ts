@@ -598,9 +598,6 @@ test.each([1, 2])("#969 non-pi 给事中上呈 restores the parent with missing 
     assert.deepEqual(resumed.terminal.roleOutcome.payloads, [{ status: "converged", ticketNumber: 924, draft: 2 }]);
     assert.deepEqual(resumed.terminal.submissions, resumed.terminal.roleOutcome.payloads);
     assert.deepEqual(reportedReceipts(resumed.terminal), resumed.terminal.roleOutcome.payloads);
-    // #1200: each gate officer's row names the round it was summoned for. The
-    // ruling resumed 给事中 directly, so its third row keeps that round; 符宝郎
-    // names the 给事中 round the gate handed it.
     assert.deepEqual(
       readTicketProgressLines(join(home, ".ak-roles", "books", "project", "924"))
         .map((line) => [line.seat, line.round]),

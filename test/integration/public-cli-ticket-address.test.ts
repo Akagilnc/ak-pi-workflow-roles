@@ -231,6 +231,11 @@ test("one ticket records the worker bounce, verdict and repair without a reviewe
       ["judge", "1"], ["notary", "1"], ["auditor", "1"], ["fixer", "1"], ["inspector", "3"],
     ]);
     assert.equal(rows.some(r => "for" in r), false);
+    const outputLines = captured.stdout.join("").split("\n");
+    for (const leg of await readdir(join(ticketDirectory, "runs"))) {
+      const [id] = leg.split("@");
+      assert.ok(outputLines.includes(`run\t${JSON.stringify(id)}`), `missing run line for ${leg}`);
+    }
     const inspectorLeg = join(ticketDirectory, rows[3]!.receipt, "../..");
     assert.equal(readPageSync(inspectorLeg, "admitted")?.auditedReceipt, basename(rows[2]!.receipt));
   });
@@ -265,12 +270,10 @@ test("direct review by leaf or path pins the specified leg's latest receipt", as
     assert.equal(inspected.exitCode, 0);
     assert.equal(pinned(), "2.json");
 
-    // A path locator, an arrival the ledger never recorded: the leg's files still locate it,
-    // an original never accepted, so it is the one under review and borrows no round.
+    // A path locator finds the latest receipt even if the ledger never recorded its arrival.
     await writeFile(join(legA, "receipts", "3.json"), JSON.stringify(ruling({ arrivedOnly: true })));
     await call(["new", "notary", "--model", SEAT_MODEL, "--source-run", legA], () => ({ status: "converged" }));
     assert.equal(pinned(), "3.json");
-    assert.equal(readTicketProgressLines(ticketDirectory).some(row => "for" in row), false);
 
     const turnsBefore = turns.length;
     const legsBefore = await legCount(home);

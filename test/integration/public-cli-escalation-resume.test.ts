@@ -442,9 +442,6 @@ test("#1057 an auditor continue after escalation resumes the Judge for a revised
     assert.deepEqual(continued.terminal?.roleOutcome.payloads?.at(-1), revised);
     const { rows } = await readRecordedSubmissionRows(observed.project, observed.parentRunId, observed.home);
     assert.equal(rows.filter((row) => row.role === "judge" && row.kind === "accepted").length, 2);
-    // #1200: the ruling resumed the auditor directly — still the round it was
-    // summoned for; the re-summons after the revised verdict name the new round
-    // and leave earlier rows as they were.
     assert.deepEqual(observed.rounds("judge"), ["1", "2"]);
     assert.deepEqual(observed.rounds("notary"), ["1", "2"]);
     assert.deepEqual(observed.rounds("auditor"), ["1", "2", "3"]);
@@ -473,9 +470,7 @@ test("#1057 a non-three-state auditor conclusion resumes that officer", async ()
     assert.equal(auditorSessions[1]?.continuation, "resume");
     assert.deepEqual(auditorSessions[1]?.activation, auditorSessions[0]?.activation);
     assert.deepEqual(observed.first.terminal?.roleOutcome.payloads?.at(-1), VERDICT);
-    // #1200: the unreadable receipt was accepted, so it and the re-asked one are
-    // two rows and two rounds for the same audited round; the second row's
-    // instruction is the re-ask.
+    // The auditor sealed twice: the second instruction is the re-ask.
     assert.deepEqual(observed.rounds("auditor"), ["1", "2"]);
     assert.equal(observed.rows("auditor")[1]?.instruction, auditorSessions[1]?.prompt);
   });
@@ -626,9 +621,7 @@ test("#1195 cross-submission resume of prior auditor does not skip new seal's no
     assert.equal(readPageSync(auditorLeg, "admitted")?.auditedReceipt, "1.json");
     assert.deepEqual(observed.rounds("judge"), ["1", "2"]);
     assert.deepEqual(observed.rounds("auditor"), ["1", "2"]);
-    // A summons the notary leg's writer lease refuses is not an admission: the
-    // Judge seals round 3 while another writer holds that leg, the notary never
-    // runs, and resumed directly afterwards it still names round 2.
+    // Refusing admission leaves the notary pinned to its prior receipt.
     assert.deepEqual(observed.rounds("notary").at(-1), "3");
     const notaryLock = join(observed.ticketDirectory, observed.rows("notary")[0]!.receipt, "../../writer.lock");
     await writeFile(notaryLock, `${process.pid}\n`, "utf8");

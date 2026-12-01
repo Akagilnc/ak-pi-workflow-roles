@@ -400,9 +400,7 @@ export function relocateTicketProgressForLeg(input: {
     // mirror-suffix branch.
     const lens = lensFromRunDirectory(input.runDirectory, pending[0]!.seat, rows);
     for (const line of pending) {
-      // Old unbound staging may still carry the retired column. Leave the original alone.
-      const { for: _legacy, ...fields } = line as TicketProgressLine & { for?: unknown };
-      const moved = { ...fields, round: nextRoundFromLines(ticketLines, line.seat, lens) };
+      const moved = { ...line, round: nextRoundFromLines(ticketLines, line.seat, lens) };
       published.set(line.receipt, moved);
       ticketLines.push(moved);
     }

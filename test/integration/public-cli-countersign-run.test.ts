@@ -1204,10 +1204,6 @@ test("public countersign path: typed ticket mints a new run; explicit resume con
     assert.equal(seen.length, 3);
     assert.equal(seen[2]!.kind, "resume");
     assert.equal(seen[2]!.runId, "01a0sign00-0000-7000-8000-00000000s001");
-    // #1200: 给事中 called by the caller audits no leg — its rows name no round.
-    // Each 符宝郎 row names the 给事中 round the gate summoned it for: the
-    // resumed 给事中 seals round 3, the same 符宝郎 leg is summoned again and
-    // names round 3, and its first row still names round 1.
     const rows = readTicketProgressLines(join(second.admitted!.runDirectory, "../.."));
     assert.deepEqual(rows.map((line) => [line.seat, line.round]), [
       ["countersign", "1"],
