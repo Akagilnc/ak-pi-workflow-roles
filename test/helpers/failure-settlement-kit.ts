@@ -30,10 +30,14 @@ export function captureIo() {
   };
 }
 
+export function printedRunIds(stdout: readonly string[]): string[] {
+  return stdout.join("").split("\n").filter(row => row.startsWith("run\t")).map(row => JSON.parse(row.slice(4)));
+}
+
 export function solePrintedRunId(stdout: readonly string[]): string {
-  const rows = stdout.join("").split("\n").filter(row => row.startsWith("run\t"));
-  assert.equal(rows.length, 1, `expected one final run row, got ${JSON.stringify(rows)}`);
-  return JSON.parse(rows[0]!.slice(4));
+  const ids = printedRunIds(stdout);
+  assert.equal(ids.length, 1, `expected one final run row, got ${JSON.stringify(ids)}`);
+  return ids[0]!;
 }
 
 export function seedGitProject(root: string): void {

@@ -130,7 +130,7 @@ ak-role gleaner-left --model <provider/model[:thinking]> --base main
 # 太史
 ak-role analyst
 
-# 续跑请求示例；审核续跑归属见 ADR 0003
+# <runId> 取自要续的那条腿结束时印出的 run 行；审核续跑归属见 ADR 0003。
 ak-role --model <provider/model[:thinking]> resume <runId> "<裁定>"
 ```
 

@@ -136,7 +136,8 @@ ak-role countersign --model <provider/model[:thinking]> --attach ./ticket.md "è£
 # analyst  (pending redesign â€” kept, not maintained as a ledger reader)
 ak-role analyst
 
-# Resume request example; audit continuation: ADR 0003
+# Use the ID from the `run` line printed when the leg you want to resume finishes.
+# For audit continuation, see ADR 0003.
 ak-role --model <provider/model[:thinking]> resume <runId> "<ruling>"
 ```
 

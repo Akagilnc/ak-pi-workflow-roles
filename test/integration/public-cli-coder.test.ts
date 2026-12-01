@@ -35,7 +35,7 @@ import { readReceipt, readRecordedSubmissionRows } from "../../src/submission-le
 import { packageRoot } from "../helpers/pi-test-harness.ts";
 import { sealAcceptedSubmission } from "../helpers/submission-ledger-fixture.ts";
 import { withTempHome } from "../helpers/environment-fixtures.ts";
-import { captureIo, seedGitProject } from "../helpers/failure-settlement-kit.ts";
+import { captureIo, seedGitProject, solePrintedRunId } from "../helpers/failure-settlement-kit.ts";
 
 
 test.each([undefined, 1, 2])("public coder settles the new court after status reask (unreadable receipt %s)", async (missing) => {
@@ -73,7 +73,7 @@ test.each([undefined, 1, 2])("public coder settles the new court after status re
       },
     };
 
-    const { io } = captureIo();
+    const { io, stdout } = captureIo();
     const result = await runAkRole(
       ["coder", "--model", "test/caller-seat:high", "plan", "--project", project, "Propose a plan."],
       {
@@ -87,6 +87,7 @@ test.each([undefined, 1, 2])("public coder settles the new court after status re
       },
     );
 
+    assert.equal(solePrintedRunId(stdout), "run-cli-coder-status-reask");
     if (missing !== undefined) {
       assert.equal(result.exitCode, missing === 2 ? 1 : 0);
       assert.equal(result.terminal?.roleOutcome.kind, missing === 2 ? "failure" : "accepted");

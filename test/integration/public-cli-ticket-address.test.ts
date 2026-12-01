@@ -15,7 +15,7 @@ import { runAkRole, type CliResult } from "../../src/public-cli/cli.ts";
 import { runDirectoryOfSessionFile } from "../../src/role-run-placement.ts";
 import { readTicketProgressLines } from "../../src/ticket-progress.ts";
 import { withHermeticHome, withOutsideTempRoot } from "../helpers/environment-fixtures.ts";
-import { captureIo, seedGitProject, solePrintedRunId } from "../helpers/failure-settlement-kit.ts";
+import { captureIo, printedRunIds, seedGitProject, solePrintedRunId } from "../helpers/failure-settlement-kit.ts";
 import { readPageSync } from "../../src/run-dossier.ts";
 import { seedPublicSeat } from "../helpers/passing-review-host.ts";
 import { packageRoot } from "../helpers/pi-test-harness.ts";
@@ -222,9 +222,12 @@ test("an address that names no leg fails and starts nothing", async () => {
 test("one ticket records the worker bounce, verdict and repair without a reviewed-round column", async () => {
   await withTicketProject(async ({ project, ticketDirectory, call, captured }) => {
     let reviews = 0;
-    const submit: Script = ({ role }) => ({ ticketNumber: TICKET, status:
-      role === "inspector" && reviews++ === 0 ? "continue" :
-      role === "coder" || role === "fixer" ? "completed" : "converged" });
+    let resubmissionStart = 0;
+    const submit: Script = ({ role }) => {
+      if (role === "coder") resubmissionStart = captured.stdout.length;
+      return { ticketNumber: TICKET, status: role === "inspector" && reviews++ === 0 ? "continue" :
+        role === "coder" || role === "fixer" ? "completed" : "converged" };
+    };
     for (const role of ["coder", "judge", "fixer"]) {
       const result = await call([role, "--project", project, `dispatch ${role}`], submit);
       assert.equal(result.exitCode, 0, captured.stderr.join(""));
@@ -235,10 +238,12 @@ test("one ticket records the worker bounce, verdict and repair without a reviewe
       ["judge", "1"], ["notary", "1"], ["auditor", "1"], ["fixer", "1"], ["inspector", "3"],
     ]);
     assert.equal(rows.some(r => "for" in r), false);
-    const outputLines = captured.stdout.join("").split("\n");
+    const before = printedRunIds(captured.stdout.slice(0, resubmissionStart));
+    const after = printedRunIds(captured.stdout.slice(resubmissionStart));
     for (const leg of await readdir(join(ticketDirectory, "runs"))) {
-      const [id] = leg.split("@");
-      assert.ok(outputLines.includes(`run\t${JSON.stringify(id)}`), `missing run line for ${leg}`);
+      const [id, seat] = leg.split("@");
+      assert.ok(id && (before.includes(id) || after.includes(id)), `missing run line for ${leg}`);
+      if (seat === "coder") assert.ok(!before.includes(id), `early run line for ${leg}`);
     }
     const inspectorLeg = join(ticketDirectory, rows[3]!.receipt, "../..");
     assert.equal(readPageSync(inspectorLeg, "admitted")?.auditedReceipt, basename(rows[2]!.receipt));

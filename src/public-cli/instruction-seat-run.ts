@@ -67,7 +67,7 @@ import {
   type PostAdmissionAdapters,
   type PostAdmissionEnv,
 } from "./post-admission.ts";
-import { presentSeatVolume, presentTerminal } from "./auto-resume.ts";
+import { presentRetryReceiptErrors, presentSeatVolume, presentTerminal } from "./auto-resume.ts";
 import {
   loadResumablePublicRole,
   markRunAdmitted,
@@ -338,7 +338,7 @@ async function continueAfterPostSubmissionGuards(
       if ((live.role === "countersign" || live.role === "secretariat") && env.parentRunPath?.trim()) return directed;
       const next = withUnreadableReask(env);
       if (!next) return { ...directed, terminal: await presentUnsettledVolume(result.terminal, io, live.runDirectory) };
-      await presentSeatVolume(result, io, "discarded");
+      await presentRetryReceiptErrors(result.terminal, io, live.runDirectory);
       return reaskUnreadablePostSubmissionStatus(live, route.reask ?? officerConclusionReask(status), next, io);
     }
   }
@@ -1240,7 +1240,7 @@ async function auditSubmittedRole(
       }
       if (decision.status === "continue" || decision.status === "converged") await presentSeatVolume(lastSummon, io, "discarded");
       if (decision.status === "continue") {
-        await presentSeatVolume(turn, io, "discarded");
+        await presentRetryReceiptErrors(turn.terminal, io, admitted.runDirectory);
         return runPublicInstructionSeatResume({
           runId: admitted.runId,
           runDirectory: admitted.runDirectory,
@@ -1391,7 +1391,7 @@ async function auditSubmittedRole(
       return { exitCode: terminal.roleOutcome.kind === "failure" ? 1 : 0, admitted: officer, terminal, receivedStatus: pass.status };
     }
     if (pass?.status === "continue") {
-      await presentSeatVolume(turn, io, "discarded");
+      await presentRetryReceiptErrors(turn.terminal, io, admitted.runDirectory);
       return runPublicInstructionSeatResume({
         runId: admitted.runId,
         runDirectory: admitted.runDirectory,

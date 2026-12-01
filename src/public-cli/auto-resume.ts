@@ -71,6 +71,11 @@ function presentReceiptErrors(terminal: TerminalResult, io: CliIo): void {
   for (const row of receiptErrorRows(terminal)) (io.callerDiagnostic ?? io.stderr)(`${row}\n`);
 }
 
+export async function presentRetryReceiptErrors(terminal: TerminalResult | undefined, io: CliIo, runDirectory: string): Promise<void> {
+  if (terminal?.receiptErrors?.length) await besidePresentation(runDirectory, io,
+    "retry receipt errors", () => presentReceiptErrors(terminal, io));
+}
+
 export async function presentTerminal(terminal: TerminalResult, io: CliIo, runDirectory: string, delivery: VolumeDelivery = "returned"): Promise<void> {
   // Presentation consumes a settled report; it never reopens dispatch or
   // replaces the host's cause, identity or open details.
@@ -420,8 +425,7 @@ export async function runWithAutoResumeLoop<
         stoppedResult = result;
         break;
       }
-      if (terminal?.receiptErrors?.length) await besidePresentation(options.admitted.runDirectory, options.io,
-        "retry receipt errors", () => presentReceiptErrors(terminal, options.io));
+      await presentRetryReceiptErrors(terminal, options.io, options.admitted.runDirectory);
     } else {
       if (autoResumeAttempts >= limit) {
         endReason = "auto-resume budget exhausted";
