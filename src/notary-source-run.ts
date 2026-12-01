@@ -136,11 +136,6 @@ export async function resolveNotarySourceRunLocator(options: {
       "--source-run retained book binding does not match project case",
     );
   }
-  if (physicalPathIdentity(runState.runDirectory) !== physicalPathIdentity(real)) {
-    throw new NotarySourceRunError(
-      "--source-run retained runDirectory does not match locator path",
-    );
-  }
 
   return {
     runDirectory: real,
@@ -163,11 +158,6 @@ export async function loadNotarySourceRunLocator(
   if (runState.runId !== identity.runId || runState.role !== identity.role) {
     throw new NotarySourceRunError(
       "notary source-run retained identity does not match directory name",
-    );
-  }
-  if (physicalPathIdentity(runState.runDirectory) !== physicalPathIdentity(real)) {
-    throw new NotarySourceRunError(
-      "notary source-run retained runDirectory does not match locator path",
     );
   }
   return {

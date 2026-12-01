@@ -13,7 +13,7 @@ import { join } from "node:path";
 import { sessionFileOf } from "./role-run-placement.ts";
 import { RUN_STATE_FILE, OFFICER_POINTER_RECORD_KIND } from "./run-dossier-files.ts";
 import { appendSitianRecord } from "./sitian-appender.ts";
-import { parseSitianRecordText } from "./sitian-reader.ts";
+import { formatSitianMalformedDiagnostic, parseSitianRecordText } from "./sitian-reader.ts";
 import { isMissingPathError, isRecord } from "./unknown-value.ts";
 
 export { RUN_STATE_FILE };
@@ -28,36 +28,6 @@ const PAGE_ROW_KIND: Readonly<Record<CurrentSection, string>> = {
   runState: "run-state",
   terminal: "terminal",
 };
-
-type RowFile = {
-  readonly rows: Record<string, unknown>[];
-  /** The error code of a read that failed for a reason other than the file being absent. */
-  readonly fault?: string;
-  /** Canonical malformed-line diagnostics from the sole Sitian decoder. */
-  readonly diagnostics?: readonly { readonly line: number; readonly error: string }[];
-};
-
-/**
- * The rows of one run file as of this read.
- * Missing file → empty. IO fault → no rows + fault code. Damaged lines keep the sole
- * Sitian decoder's diagnostics and do not invent a second skip parser.
- */
-function readRowFile(path: string): RowFile {
-  let buffer: Buffer;
-  try {
-    buffer = readFileSync(path);
-  } catch (error) {
-    if (isMissingPathError(error)) return { rows: [] };
-    return { rows: [], fault: String((error as NodeJS.ErrnoException).code ?? (error as Error).name) };
-  }
-  const { records, diagnostics } = parseSitianRecordText(buffer.toString("utf8"));
-  return {
-    rows: [...records] as Record<string, unknown>[],
-    ...(diagnostics.length > 0
-      ? { diagnostics: diagnostics.map((d) => ({ line: d.line, error: d.error })) }
-      : {}),
-  };
-}
 
 /**
  * Payload of the last row of `kind`, or undefined when no such row exists.
@@ -134,14 +104,19 @@ function appendPageRow(runDirectory: string, section: CurrentSection, page: Reco
  * Sole owner of this fail-closed policy; page readers and worker gate share it.
  */
 export function readStateControlRowsSync(runDirectory: string): readonly Record<string, unknown>[] {
-  const state = readRowFile(join(runDirectory, RUN_STATE_FILE));
-  if (state.fault !== undefined) throw new Error(`${RUN_STATE_FILE} is unreadable (${state.fault}): ${runDirectory}`);
-  if (state.diagnostics !== undefined && state.diagnostics.length > 0) {
-    throw new Error(
-      `${RUN_STATE_FILE} has malformed row(s); refusing stale control-plane page: ${runDirectory}`,
-    );
+  let text: string;
+  try {
+    text = readFileSync(join(runDirectory, RUN_STATE_FILE), "utf8");
+  } catch (error) {
+    if (isMissingPathError(error)) return [];
+    const fault = (error as NodeJS.ErrnoException).code ?? (error as Error).name;
+    throw new Error(`${RUN_STATE_FILE} is unreadable (${fault}): ${runDirectory}`);
   }
-  return state.rows;
+  const { records, diagnostics: [first] } = parseSitianRecordText(text);
+  if (first !== undefined) {
+    throw new Error(`${RUN_STATE_FILE} ${formatSitianMalformedDiagnostic(first)}; refusing stale control-plane page: ${runDirectory}`);
+  }
+  return records;
 }
 
 /**
