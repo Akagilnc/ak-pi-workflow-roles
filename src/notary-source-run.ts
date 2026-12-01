@@ -21,7 +21,7 @@ async function readRetainedIdentity(runDirectory: string) {
     return await readRoleRunIdentity(runDirectory);
   } catch (error) {
     if (!(error instanceof TypeError || error instanceof SyntaxError)) throw error;
-    throw new NotarySourceRunError("notary --source-run has invalid retained run-state identity", {
+    throw new NotarySourceRunError("--source-run has invalid retained run-state identity", {
       cause: error,
     });
   }
@@ -36,32 +36,25 @@ export class NotarySourceRunError extends Error {
 
 async function requireRunDirectory(candidate: string, display: string): Promise<string> {
   let real: string;
-  try {
-    real = await realpath(candidate);
-  } catch (error) {
-    throw new NotarySourceRunError(
-      `notary --source-run is not a readable run directory: ${display}`,
-      { cause: error },
-    );
-  }
   let stat;
   try {
+    real = await realpath(candidate);
     stat = await lstat(real);
   } catch (error) {
     throw new NotarySourceRunError(
-      `notary --source-run is not a readable run directory: ${display}`,
+      `--source-run is not a readable run directory: ${display}`,
       { cause: error },
     );
   }
   if (!stat.isDirectory()) {
     throw new NotarySourceRunError(
-      `notary --source-run must be a run directory: ${display}`,
+      `--source-run must be a run directory: ${display}`,
     );
   }
   const identity = parseRunLeaf(basename(real));
   if (identity === undefined) {
     throw new NotarySourceRunError(
-      `notary --source-run must be named <runId>@<role>: ${basename(real)}`,
+      `--source-run must be named <runId>@<role>: ${basename(real)}`,
     );
   }
   return real;
@@ -83,7 +76,7 @@ export async function resolveNotarySourceRunLocator(options: {
 }): Promise<NotarySourceRunLocator> {
   const raw = options.sourceRun.trim();
   if (raw === "") {
-    throw new NotarySourceRunError("notary --source-run requires a run locator");
+    throw new NotarySourceRunError("--source-run requires a run locator");
   }
 
   const ledgerHome = resolveActivationLedgerHome(options.home);
@@ -121,7 +114,7 @@ export async function resolveNotarySourceRunLocator(options: {
     !(basename(dirname(real)) === "runs" && subjectBookIdentity === bookIdentity)
   ) {
     throw new NotarySourceRunError(
-      "notary --source-run must resolve to a retained run under the project machine-ledger book",
+      "--source-run must resolve to a retained run under the project machine-ledger book",
     );
   }
 
@@ -130,22 +123,22 @@ export async function resolveNotarySourceRunLocator(options: {
   const runState = await readRetainedIdentity(real);
   if (runState === undefined) {
     throw new NotarySourceRunError(
-      "notary --source-run lacks retained run-state identity",
+      "--source-run lacks retained run-state identity",
     );
   }
   if (runState.runId !== identity.runId || runState.role !== identity.role) {
     throw new NotarySourceRunError(
-      "notary --source-run retained identity does not match directory name",
+      "--source-run retained identity does not match directory name",
     );
   }
   if (runState.bookKey !== bookKey) {
     throw new NotarySourceRunError(
-      "notary --source-run retained book binding does not match project case",
+      "--source-run retained book binding does not match project case",
     );
   }
   if (physicalPathIdentity(runState.runDirectory) !== physicalPathIdentity(real)) {
     throw new NotarySourceRunError(
-      "notary --source-run retained runDirectory does not match locator path",
+      "--source-run retained runDirectory does not match locator path",
     );
   }
 

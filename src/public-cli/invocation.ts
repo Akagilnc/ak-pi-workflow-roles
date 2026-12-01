@@ -1541,7 +1541,7 @@ export async function admitPublicRole(
           });
         } catch (error) {
           if (error instanceof NotarySourceRunError) {
-            throw new CliUsageError(error.message, { cause: error });
+            throw new CliUsageError(error.message, { cause: error.cause });
           }
           throw error;
         }
