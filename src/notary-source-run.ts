@@ -34,7 +34,7 @@ export class NotarySourceRunError extends Error {
   }
 }
 
-async function requireRunDirectory(candidate: string, display: string): Promise<string> {
+async function requireRunDirectory(candidate: string, display: string) {
   let real: string;
   let stat;
   try {
@@ -51,13 +51,14 @@ async function requireRunDirectory(candidate: string, display: string): Promise<
       `--source-run must be a run directory: ${display}`,
     );
   }
-  const identity = parseRunLeaf(basename(real));
+  const leaf = basename(real);
+  const identity = parseRunLeaf(leaf);
   if (identity === undefined) {
     throw new NotarySourceRunError(
-      `--source-run must be named <runId>@<role>: ${basename(real)}`,
+      `--source-run must be named <runId>@<role>: ${leaf}`,
     );
   }
-  return real;
+  return { real, identity };
 }
 
 /**
@@ -103,8 +104,7 @@ export async function resolveNotarySourceRunLocator(options: {
     }
   }
 
-  const real = await requireRunDirectory(candidate, raw);
-  const identity = parseRunLeaf(basename(real))!;
+  const { real, identity } = await requireRunDirectory(candidate, raw);
 
   const bookIdentity = physicalPathIdentity(bookDirectory);
   const parentIdentity = physicalPathIdentity(dirname(real));
@@ -153,8 +153,7 @@ export async function resolveNotarySourceRunLocator(options: {
 export async function loadNotarySourceRunLocator(
   path: string,
 ): Promise<NotarySourceRunLocator> {
-  const real = await requireRunDirectory(path, path);
-  const identity = parseRunLeaf(basename(real))!;
+  const { real, identity } = await requireRunDirectory(path, path);
   const runState = await readRetainedIdentity(real);
   if (runState === undefined) {
     throw new NotarySourceRunError(
