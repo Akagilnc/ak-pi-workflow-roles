@@ -556,7 +556,6 @@ test("#1132: an unreadable gate-child conclusion reasks only up to the configure
         cwd: project,
         credentials: { "openai-codex": true, xai: true },
         createRunId: () => runId,
-        // Filed under a ticket so the public address reaches the officer leg.
         boundTicketNumber: 1132,
         io: captureIo().io,
         roleTurnHost: roleTurnHostFromLegacyPiRunner({
@@ -581,7 +580,7 @@ test("#1132: an unreadable gate-child conclusion reasks only up to the configure
 
       let calls = 0;
       const resumed = await runAkRole(
-        ["resume", "--model", "test/caller-seat:high", "1132", "notary"],
+        ["resume", "--model", "test/caller-seat:high", notaryRunId],
         {
           packageRoot,
           home,
@@ -835,7 +834,7 @@ test("#1132: one unreadable countersign conclusion spends one budget", async () 
       assert.equal(opened.terminal?.roleOutcome.decisiveFacts?.directionUnsettled, true, `limit ${limit}`);
       assert.equal(opened.terminal?.ticket, 1132, `limit ${limit}`);
       const beforeResume = calls.countersign ?? 0;
-      const resumed = await court.resume(1132, "countersign");
+      const resumed = await court.resume(opened.terminal!.runId!);
       assert.equal((calls.countersign ?? 0) - beforeResume, limit + 1, `limit ${limit} resume`);
       assert.equal(calls.secretariat, 1, `limit ${limit} resume`);
       assert.equal(resumed.exitCode, 0, `limit ${limit} resume`);

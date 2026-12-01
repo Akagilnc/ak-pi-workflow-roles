@@ -579,7 +579,7 @@ test("#1268 unbound submission stays accepted without opening another turn", asy
         assert.equal(result.terminal!.receipts!.every((filed) => existsSync(filed.receipt)), true);
         // The report paths are those receipts and open after a filing move too (#1299).
         assert.equal(reportedReceipts(result.terminal!).length, rows.length, `${hostName}/${action}`);
-        assert.equal(Object.hasOwn(result.terminal!, "runId"), false);
+        assert.equal(result.terminal!.runId, runId);
       }
     }
   });
@@ -634,13 +634,12 @@ test("#1171 submit with ticketNumber and no report tool: bind as today, no reask
     assert.equal(fixerLines[0]!.instruction, transportPrompt);
     assert.equal(fixerLines[0]!.head, headAtSeal);
     assert.equal(fixerLines[0]!.round, "1");
-    // #1200: the fixer's own `for` is copied to its row; 台院 summoned by the
-    // gate names the fixer round it reviews.
-    assert.equal(fixerLines[0]!.for, "judge#5");
+    // A legacy fixer receipt is retained unchanged, but not projected onto progress.
+    assert.equal("for" in fixerLines[0]!, false);
     assert.deepEqual(
       readTicketProgressLines(ticketDir).filter((line) => line.seat === "inspector")
-        .map((line) => [line.round, line.for]),
-      [["1", "fixer#1"]],
+        .map((line) => [line.round, "for" in line]),
+      [["1", false]],
     );
     assert.equal(fixerLines[0]!.status, "completed");
     assert.equal(fixerLines[0]!.summary, submit.summary);
@@ -947,10 +946,9 @@ test("#1199 same-envelope 催交原文 is the progress instruction (not first mi
     const ticketDir = join(home, ".ak-roles", "books", bookKey, String(TICKET));
     const lines = readTicketProgressLines(ticketDir).filter((line) => line.seat === "fixer");
     assert.equal(lines.length, 1);
-    // #1200: the receipt the gate sent back is not a round; `for` is copied
-    // as written even though this ticket has no such judge round.
+    // The receipt the gate sent back did not take a round.
     assert.equal(lines[0]!.round, "1");
-    assert.equal(lines[0]!.for, "judge#99");
+    assert.equal("for" in lines[0]!, false);
     assert.notEqual(lines[0]!.instruction, firstInstruction);
     assert.equal(lines[0]!.instruction, seenPrompts[1]);
     assert.equal(existsSync(join(ticketDir, lines[0]!.receipt)), true);
@@ -1025,7 +1023,7 @@ test("#1199 public resume/auto-resume: instruction/head; same session; distinct 
     assert.equal(lines.length, 1);
     // #1200: any string is copied as written; a non-string (below) is accepted
     // and left off the row.
-    assert.equal(lines[0]!.for, "大理寺第五轮");
+    assert.equal("for" in lines[0]!, false);
     // #1208 resends current dialogue; #1199 records those same actual bytes.
     assert.equal(lines[0]!.instruction, firstInstruction);
     assert.equal(autoSummons, firstInstruction);

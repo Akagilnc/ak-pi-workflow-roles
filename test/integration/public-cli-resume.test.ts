@@ -289,7 +289,7 @@ test("lawful settlement keeps the accepted terminal when publication fails; a ba
         },
       });
       const { io: rebuildIo } = captureIo();
-      const rebuilt = await runAkRole(["resume", "--model", "test/caller-seat:high", "1171", "judge"], {
+      const rebuilt = await runAkRole(["resume", "--model", "test/caller-seat:high", runId], {
         packageRoot,
         home,
         cwd: project,
@@ -332,7 +332,6 @@ test("lawful settlement keeps the accepted terminal when publication fails; a ba
           cwd: project,
           credentials: { "openai-codex": true, xai: true },
           createRunId: () => runId,
-          // Filed under a ticket so the public address reaches the leg.
           boundTicketNumber: 1171,
           io,
           roleTurnHost: {
@@ -368,7 +367,7 @@ test("lawful settlement keeps the accepted terminal when publication fails; a ba
       // resume of the poisoned leg is refused before any host turn.
       let resumeDispatches = 0;
       const { io: resumeIo } = captureIo();
-      const resumeResult = await runAkRole(["resume", "--model", "test/caller-seat:high", "1171", "judge"], {
+      const resumeResult = await runAkRole(["resume", "--model", "test/caller-seat:high", runId], {
         packageRoot,
         home,
         cwd: project,
@@ -425,7 +424,6 @@ test("resume restores admitted identity and exact Pi session without resubmittin
           cwd: project,
           credentials: { "openai-codex": true, xai: true },
           createRunId: () => runId,
-          // Filed under a ticket so the public address reaches the leg.
           boundTicketNumber: 1171,
           io,
           roleTurnHost: roleTurnHostFromLegacyPiRunner({
@@ -478,7 +476,7 @@ test("resume restores admitted identity and exact Pi session without resubmittin
     const { io, stderr } = captureIo();
     let resumeArgs: string[] | undefined;
     const resumed = await runAkRole(
-      ["--model", "xai/grok-4.5:high", "resume", "1171", "judge"],
+      ["--model", "xai/grok-4.5:high", "resume", runId],
       {
         packageRoot,
         home,
@@ -598,7 +596,7 @@ test("resume model override is temporary and does not rewrite persistent config"
 
     const { io } = captureIo();
     let overrideArgs: string[] | undefined;
-    const resumed = await runAkRole(["--model", "xai/grok-4.5:medium", "resume", "1171", "judge"], {
+    const resumed = await runAkRole(["--model", "xai/grok-4.5:medium", "resume", runId], {
       packageRoot,
       home,
       cwd: project,
@@ -663,7 +661,6 @@ test("resume model precedence: live seat table wins bare resume; explicit --mode
           cwd: project,
           credentials: { "openai-codex": true, xai: true },
           createRunId: () => runId,
-          // Each probe leg is filed under the ticket; the latest one is the address default.
           boundTicketNumber: 1171,
           io,
           roleTurnHost: roleTurnHostFromLegacyPiRunner({
@@ -702,7 +699,7 @@ test("resume model precedence: live seat table wins bare resume; explicit --mode
       const { io } = captureIo();
       let modelLessArgs: string[] | undefined;
       // Bare resume — no --model; live seat table (config set above) is the source.
-      const resumed = await runAkRole(["resume", "1171", "judge"], {
+      const resumed = await runAkRole(["resume", runId], {
         packageRoot,
         home,
         cwd: project,
@@ -758,7 +755,7 @@ test("resume model precedence: live seat table wins bare resume; explicit --mode
       const { io } = captureIo();
       let explicitArgs: string[] | undefined;
       const resumed = await runAkRole(
-        ["--model", "openai-codex/gpt-5.6-sol:off", "resume", "1171", "judge"],
+        ["--model", "openai-codex/gpt-5.6-sol:off", "resume", runId],
         {
           packageRoot,
           home,
@@ -856,7 +853,7 @@ test("terminal run still reaches host on resume (#416/#1091)", async () => {
     dispatches = 0;
     {
       const { io } = captureIo();
-      const resumed = await runAkRole(["resume", "--model", "test/caller-seat:high", "1171", "judge"], {
+      const resumed = await runAkRole(["resume", "--model", "test/caller-seat:high", terminalId], {
         packageRoot,
         home,
         cwd: project,
@@ -933,7 +930,7 @@ test("#987 public manual resume reaches host CLI despite live writer lease", asy
             throw new Error("stderr sink failed");
           },
         };
-        const resumed = await runAkRole(["resume", "--model", "test/caller-seat:high", "1171", "judge"], {
+        const resumed = await runAkRole(["resume", "--model", "test/caller-seat:high", runId], {
           packageRoot,
           home,
           cwd: project,
@@ -1262,7 +1259,7 @@ test("host-issued sessionFile coordinate reaches activation and resume execution
     // Successful resume with opaque frozen wire must reopen the same host-issued sessionFile.
     // #1091: package no longer gates resume on local session files.
     const { io } = captureIo();
-    const resumed = await runAkRole(["resume", "--model", "test/caller-seat:high", "1171", "judge"], {
+    const resumed = await runAkRole(["resume", "--model", "test/caller-seat:high", runId], {
       packageRoot,
       home,
       cwd: project,
@@ -1361,7 +1358,7 @@ test("#1091 resume with missing session file loads identity and attempts host", 
 
     const { io } = captureIo();
     let dispatches = 0;
-    const resumed = await runAkRole(["resume", "--model", "test/caller-seat:high", "1171", "judge"], {
+    const resumed = await runAkRole(["resume", "--model", "test/caller-seat:high", runId], {
       packageRoot,
       home,
       cwd: project,
@@ -1480,8 +1477,8 @@ test("#471 resume opaque message rides typed stdin; bare -- dispatches; extras r
       // Resume needs a caller model (#178); message tests are orthogonal.
       const resumeArgv =
         c.message === undefined
-          ? ["resume", "--model", "xai/grok-4.5:high", "471", c.role]
-          : ["resume", "--model", "xai/grok-4.5:high", "471", c.role, c.message];
+          ? ["resume", "--model", "xai/grok-4.5:high", c.runId]
+          : ["resume", "--model", "xai/grok-4.5:high", c.runId, c.message];
       const { io, stderr } = captureIo();
       let seen: string[] | undefined;
       let seenStdin: string | undefined;
@@ -1507,7 +1504,7 @@ test("#471 resume opaque message rides typed stdin; bare -- dispatches; extras r
       assert.ok(seen);
       assert.equal(seen[seen.indexOf("--session") + 1], admitted.sessionFile);
       assert.equal(seen[seen.indexOf("--session-dir") + 1], admitted.sessionDirectory);
-      // The seat flag between `resume` and the ticket took effect.
+      // The seat flag before the id took effect.
       assert.equal(seen[seen.indexOf("--model") + 1], "grok-4.5");
       // Resume continues the existing method turn instead of invoking its Skill again.
       const rawPrompt = c.message === undefined ? "" : c.message;
@@ -1524,8 +1521,8 @@ test("#471 resume opaque message rides typed stdin; bare -- dispatches; extras r
       const runId = "471-extra";
       await admit429("judge", runId, project);
       for (const bad of [
-        ["resume", "471", "judge", "one", "two"],
-        ["resume", "471", "judge", "--", "extra"],
+        ["resume", runId, "one", "two"],
+        ["resume", runId, "--", "extra"],
       ] as const) {
         const { io } = captureIo();
         let n = 0;
@@ -1567,7 +1564,6 @@ test("public resume failures persist structured diagnostics", async () => {
       seedGitProject(gone);
       const sourceRun = join(home, "audited-source");
       await mkdir(sourceRun, { recursive: true });
-      // Each scenario's legs are filed under their own ticket: the public address is ticket + seat.
       async function seed(input: {
         readonly runId: string;
         readonly role: "secretariat" | "auditor" | "judge";
@@ -1723,7 +1719,7 @@ test("public resume failures persist structured diagnostics", async () => {
       await assertPreHostResumeDiagnostic(
         corruptRunState.runDirectory,
         "1058-corrupt-run-state",
-        ["resume", "--model", "test/caller-seat:high", "2003", "secretariat"],
+        ["resume", "--model", "test/caller-seat:high", "1058-corrupt-run-state"],
       );
       assert.deepEqual((readPageSync(corruptRunState.runDirectory, "runState") ?? {}), {});
 
@@ -1736,7 +1732,7 @@ test("public resume failures persist structured diagnostics", async () => {
       });
       // First: real host-dispatched failure leaves terminal.face=error (#1161 T2 counterexample setup).
       const firstDispatched = await resume([
-        "resume", "--model", "test/caller-seat:high", "2004", "secretariat",
+        "resume", "--model", "test/caller-seat:high", "1058-seat-selection-failure",
       ]);
       assert.ok(seen.length > 0);
       const { record: oldTerminal } = assertThisCallDispatchedFailure(
@@ -1753,7 +1749,7 @@ test("public resume failures persist structured diagnostics", async () => {
       const { result: selectionFailureResult, record: thisCallDiagnostic } = await assertPreHostResumeDiagnostic(
         seatSelectionFailure.runDirectory,
         "1058-seat-selection-failure",
-        ["resume", "--host", "unregistered", "--model", "test/caller-seat:high", "2004", "secretariat"],
+        ["resume", "--host", "unregistered", "--model", "test/caller-seat:high", "1058-seat-selection-failure"],
       );
       assert.equal(selectionFailureResult.hostFailure?.kind, "host-unregistered");
       assert.notEqual(thisCallDiagnostic.diagnostic, oldTerminal.diagnostic);
@@ -1825,7 +1821,7 @@ test("public resume failures persist structured diagnostics", async () => {
       const parentDiagnosticsBefore = statePayloads(parent.runDirectory, "resume-diagnostic");
       const parentResume = captureIo();
       const parentResult = await runAkRole(
-        ["resume", "--model", "test/caller-seat:high", "2005", "judge"],
+        ["resume", "--model", "test/caller-seat:high", "1058-child-success"],
         {
           packageRoot,
           home,
@@ -1861,7 +1857,7 @@ test("public resume failures persist structured diagnostics", async () => {
 
       const dispatchedParentIo = captureIo();
       const dispatchedParentResult = await runAkRole(
-        ["resume", "--model", "test/caller-seat:high", "2006", "judge"],
+        ["resume", "--model", "test/caller-seat:high", "1058-child-before-parent-dispatch"],
         {
           packageRoot, home, cwd: project,
           credentials: { "openai-codex": true, xai: true },
@@ -1877,7 +1873,7 @@ test("public resume failures persist structured diagnostics", async () => {
         "1058-parent-dispatch-failure",
       );
 
-      const deletedResult = await resume(["resume", "--model", "test/caller-seat:high", "1058", "secretariat"]);
+      const deletedResult = await resume(["resume", "--model", "test/caller-seat:high", "1058-no-workspace"]);
       const { record: deletedRecord } = assertThisCallDispatchedFailure(
         deletedResult,
         noWorkspace.runDirectory,
@@ -1887,17 +1883,17 @@ test("public resume failures persist structured diagnostics", async () => {
       assert.equal((deletedRecord as { details?: { exitCode?: unknown } }).details?.exitCode, 1);
 
       const callsBeforeSubject = seen.length;
-      await resume(["resume", "--model", "test/caller-seat:high", "2001", "auditor"]);
+      await resume(["resume", "--model", "test/caller-seat:high", "1058-auditor"]);
       assert.equal(seen.at(-1)?.runDirectory, auditor.runDirectory);
       assert.equal(seen.length, callsBeforeSubject + 1);
 
       process.env.AK_ROLE_AUDITOR_SUBJECT = "judge";
-      await resume(["resume", "--model", "test/caller-seat:high", "2001", "auditor"]);
+      await resume(["resume", "--model", "test/caller-seat:high", "1058-auditor"]);
       delete process.env.AK_ROLE_AUDITOR_SUBJECT;
       assert.equal(seen.at(-1)?.runDirectory, auditor.runDirectory);
       assert.equal(seen.length, callsBeforeSubject + 2);
 
-      const unknown = await resume(["resume", "--model", "test/caller-seat:high", "2002", "secretariat"]);
+      const unknown = await resume(["resume", "--model", "test/caller-seat:high", "1058-unknown-host"]);
       const { record: unknownRecord } = assertThisCallDispatchedFailure(
         unknown,
         unknownHost.runDirectory,

@@ -8,7 +8,7 @@ import type { PostAdmissionEnv } from "./post-admission.ts";
 import { discardStdout, type CliIo } from "./cli-io.ts";
 import { presentSeatVolume } from "./auto-resume.ts";
 import type { PublicSummonResult } from "../public-role-summons.ts";
-import { returnedReceiptStatus, type TerminalReceiptRef } from "./terminal.ts";
+import { returnedReceiptStatus } from "./terminal.ts";
 
 export type CountersignRunEnv = PostAdmissionEnv & {
   principalAuthority: DurablePrincipalAuthority;
@@ -17,7 +17,7 @@ export type CountersignRunEnv = PostAdmissionEnv & {
    * #969 gate path: plain-language re-ask when prior 给事中 reply was not three-state.
    */
   reviewReask?: string;
-  auditedReceipt?: TerminalReceiptRef;
+  auditedReceipt?: string;
   /**
    * #969 / #987 gate path: parent run durable board ticket handoff for bind.
    * Same-ticket resume lookup narrows the parent path by this typed number.

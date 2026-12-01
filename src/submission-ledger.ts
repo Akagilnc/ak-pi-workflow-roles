@@ -147,7 +147,7 @@ export function sealAcceptedSubmission(options: {
   sitianReport({ level: "event", kind: "sealed", subject: { runId, attemptId },
     payload: { type: "sealed", attemptId, toolCallId, role, receipt }, source: "role-runtime", cwd,
     home: options.home ?? tryHomeFromAkRolesPath(sessionParent), sessionParent });
-  landTicketProgress({ runDirectory, role, receipt, accepted, fields: statusAndSummaryFromPayload(accepted), sealHead: captureWorktreeHead(cwd),
+  landTicketProgress({ runDirectory, role, receipt, fields: statusAndSummaryFromPayload(accepted), sealHead: captureWorktreeHead(cwd),
     sessionFile: undefined, instruction: options.instruction ?? "", call: { attemptId, toolCallId } });
 }
 
@@ -205,7 +205,7 @@ export function createSubmissionLedgerHost(
         if (result.terminate === false) return result;
         append("sealed", source(context, origin.subject));
         const lens = host.getFlag?.("ak-review-lens");
-        landTicketProgressForSealedSubmission({ context, role, receipt, accepted: params, fields, sealHead: captureWorktreeHead(context.cwd),
+        landTicketProgressForSealedSubmission({ context, role, receipt, fields, sealHead: captureWorktreeHead(context.cwd),
           ...(lens === "completeness" || lens === "correctness" ? { lens } : {}), call: { attemptId, toolCallId } });
         const directory = runDirectoryFromHostContext(context);
         if (context.host !== "claude" && context.host !== "codex" && directory !== undefined && isUnboundRunDirectory(directory)) {

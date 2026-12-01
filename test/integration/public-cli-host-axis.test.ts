@@ -171,7 +171,7 @@ test("resume accepts --host and selects that host adapter", async () => {
 
     const selected: string[] = [];
     const { io } = captureIo();
-    await runAkRole(["resume", "--host", "grok-build", "1201", "judge"], {
+    await runAkRole(["resume", "--host", "grok-build", runId], {
       packageRoot,
       home,
       cwd: project,
@@ -289,8 +289,8 @@ test("explicit resume hands the stored host session id to the selected host", as
         },
       };
       const resumeArgs = record.role === "notary"
-        ? ["resume", "--host", "grok-build", "505", record.role]
-        : ["resume", "--host", "grok-build", "505", record.role, "caller words"];
+        ? ["resume", "--host", "grok-build", runId]
+        : ["resume", "--host", "grok-build", runId, "caller words"];
       const { io, stderr } = captureIo();
       const resumed = await runAkRole(resumeArgs, {
         packageRoot,
@@ -703,7 +703,6 @@ async function seedResumableJudge(input: {
     cwd: input.project,
     credentials,
     createRunId: () => input.runId,
-    // Filed under a ticket so the public address reaches the leg.
     boundTicketNumber: 1201,
     io,
     principalAuthority,
@@ -761,7 +760,7 @@ test("bare resume follows live seat table host when it drifts from birth host", 
     // Contract under test: which host adapter resume selects — not terminal success.
     const selected: string[] = [];
     const { io } = captureIo();
-    await runAkRole(["resume", "1201", "judge"], {
+    await runAkRole(["resume", runId], {
       packageRoot,
       home,
       cwd: project,
@@ -849,7 +848,7 @@ test("#822 coder apply non-pi hosts: prompt carries the assignment; planned rece
       // Resume: load bound session, set_model bare id again, then prompt — no argv model.
       await writeFile(framesPath, "", "utf8");
       const resumeIo = captureIo();
-      const resumed = await runAkRole(["resume", "822", "coder", "continue after plan"], {
+      const resumed = await runAkRole(["resume", "run-822-coder-grok", "continue after plan"], {
         ...productionBase(home),
         io: resumeIo.io,
         cwd: project,

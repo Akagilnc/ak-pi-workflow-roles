@@ -23,7 +23,7 @@ import type {
   RoleTurnHost,
   RoleTurnModelConfig,
 } from "./host-contracts.ts";
-import type { TerminalReceiptRef, TerminalResult } from "./public-cli/terminal.ts";
+import type { TerminalResult } from "./public-cli/terminal.ts";
 import type { HostSelectionFailure, NamedRoleTurnHostAdapter } from "./public-cli/role-turn-host-resolution.ts";
 
 import { isRecord, errorText } from "./unknown-value.ts";
@@ -81,7 +81,7 @@ export type PublicSummonRequest = {
    * summons.instruction. Never folded into argv / parent-run lookup keys.
    */
   readonly reviewReask?: string;
-  readonly auditedReceipt?: TerminalReceiptRef;
+  readonly auditedReceipt?: string;
   /**
    * Pi-adapter inject (tests). Used only as the `pi` row when composing the
    * adapter table — never as an override of the child seat's selected host.
@@ -650,7 +650,7 @@ export async function summonParallelReviewerLenses(options: {
  * packagedGateSummon(officer) — not restated seat-by-seat here.
  */
 export async function summonGateOfficer(options: {
-  readonly auditedReceipt?: TerminalReceiptRef;
+  readonly auditedReceipt?: string;
   readonly officer: "inspector" | "notary" | "auditor" | "countersign";
   readonly sourceRunDirectory: string;
   readonly cwd: string;

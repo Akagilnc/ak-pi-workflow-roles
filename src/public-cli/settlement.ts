@@ -11,6 +11,7 @@ import { filedTicketNumber, sessionFileOf, subjectDirectoryOfRun } from "../role
 
 import {
   TERMINAL_COURT_ATTEMPT_FIELD,
+  runIdFromRunDirectory,
   writeRunTerminal,
 } from "../run-terminal-artifacts.ts";
 
@@ -235,13 +236,14 @@ export async function noteSettlementFault(
 export function filedIdentity(
   runDirectory: string,
   filed: readonly TerminalReceiptRef[] = [],
-): Pick<TerminalResult, "ticket" | "receipts"> {
+): Pick<TerminalResult, "ticket" | "receipts" | "runId"> {
   const subjectDirectory = subjectDirectoryOfRun(runDirectory);
-  if (subjectDirectory === undefined) return {};
   const ticket = filedTicketNumber(runDirectory);
+  const runId = runIdFromRunDirectory(runDirectory);
   return {
+    ...(runId && { runId }),
     ...(ticket === undefined ? {} : { ticket }),
-    ...(filed.length === 0 ? {} : {
+    ...(subjectDirectory === undefined || filed.length === 0 ? {} : {
       receipts: filed.map(({ receipt, round }) => ({ receipt: join(subjectDirectory, receipt), ...(round && { round }) })),
     }),
   };

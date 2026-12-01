@@ -205,7 +205,7 @@ test("coder apply/plan/resume project typed RoleTurnRequest preserves phase and 
       );
 
       captured.current = undefined;
-      const result = await runAkRole(["resume", "--model", "test/caller-seat:high", "1003", "coder"],
+      const result = await runAkRole(["resume", "--model", "test/caller-seat:high", "run-coder-resume-typed"],
         {
           packageRoot,
           home,
@@ -560,7 +560,7 @@ test("ak-role resume continues relocated coder plan phase and exact session", as
 
     const { io, stdout } = captureIo();
     let resumeArgs: string[] | undefined;
-    const resumed = await runAkRole(["resume", "--model", "test/caller-seat:high", "1003", "coder"], {
+    const resumed = await runAkRole(["resume", "--model", "test/caller-seat:high", runId], {
       packageRoot,
       home,
       cwd: project,

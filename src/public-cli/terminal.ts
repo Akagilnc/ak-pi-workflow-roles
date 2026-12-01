@@ -151,6 +151,8 @@ export type TerminalResult = {
    * reviewer batch: a batch is no leg, each lens in reviewerChildren carries its own.
    */
   ticket?: number;
+  /** Absent for a reviewer batch, which has no parent leg. */
+  runId?: string;
   /** One per accepted submission in roleOutcome.payloads, in ledger order. */
   receipts?: readonly TerminalReceiptRef[];
   /** Deterministic public batch projection; no parent Role run exists. */
@@ -177,10 +179,16 @@ export function receiptErrorRows(result: TerminalResult): string[] {
   return (result.receiptErrors ?? []).map(fault => `receipt-error\t${JSON.stringify(fault)}`);
 }
 
-/** One leg's public identity rows (#1201): its ticket, then its receipts newest first. */
+/** The caller can resume a leg even when its volume is not presented. */
+export function runIdRow(id: string): string {
+  return `run\t${encodeTerminalField(id)}`;
+}
+
+/** One leg's id, ticket, then receipts newest first. */
 function identityRows(leg: TerminalResult): string[] {
   const seat = leg.roleOutcome.role;
   return [
+    ...(leg.runId === undefined ? [] : [runIdRow(leg.runId)]),
     ...(leg.ticket === undefined ? [] : [`ticket\t${leg.ticket}`]),
     ...[...(leg.receipts ?? [])].reverse().map((filed) =>
       `receipt\t${encodeTerminalField(filed.round === undefined ? seat : `${seat}#${filed.round}`)}\t${encodeTerminalField(filed.receipt)}`),

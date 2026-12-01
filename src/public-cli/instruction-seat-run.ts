@@ -17,7 +17,7 @@ import { JUDGE_GATES, runJudgeGates } from "../judge-role.ts";
 import { WORKER_DONE_STATUSES } from "../worker-submission-contracts.ts";
 import { readableGateItem } from "../readable-gate-item.ts";
 import { deliveryLimitFromConfig } from "../receipt-delivery-policy.ts";
-import { roleFromRunDirectory, runIdFromRunDirectory } from "../run-terminal-artifacts.ts";
+import { runIdFromRunDirectory } from "../run-terminal-artifacts.ts";
 import { createDefaultGateOfficerSummon, requireSubmissionGate } from "../submission-gate.ts";
 import { readRecordedSubmissionRows } from "../submission-ledger.ts";
 import { summonPublicRole, type PublicSummonResult } from "../public-role-summons.ts";
@@ -93,7 +93,6 @@ import {
   currentReplyRows,
   formatTerminalResult,
   isLawfulTypedTerminalOutcome,
-  type TerminalReceiptRef,
   type TerminalResult,
 } from "./terminal.ts";
 import {
@@ -106,7 +105,6 @@ import {
   invokeCourtDiarist,
   type CountersignRunEnv,
 } from "./countersign-run.ts";
-import { readAuditedRound } from "../ticket-progress.ts";
 import { errorText } from "../unknown-value.ts";
 
 export type InstructionSeatRunEnv = PostAdmissionEnv & Pick<
@@ -393,7 +391,7 @@ async function latestAuditedReceipt(
   if (discoveryFault) return undefined;
   // #1166 J10: the latest arrived draft is the current manuscript. Never filter by
   // accepted / terminal outcome kind (that resurrects a prior sealed draft).
-  return rows.at(-1);
+  return rows.at(-1)?.receipt;
 }
 
 /**
@@ -658,35 +656,22 @@ async function runOmittedLensBatch(
 }
 
 /**
- * #1200: every officer admission that names an audited leg — gate summons and
- * a caller's own `--source-run`, first mint and re-summons alike — pins
- *「审 谁#轮」before the officer runs, in the same page write as the source
- * path when this admission is the one that records it. A receipt or row that
- * cannot be read keeps its cause on the officer run; the officer still runs.
- * A located arrival keeps only its own round; when none can be located, no
- * round is recorded for it.
+ * Pin the receipt under review before the officer runs, including on re-summons.
  */
 async function pinAuditedLegAtAdmission(
   officer: AdmittedRoleInvocation,
   auditedRunDirectory: string,
-  gateFiled: TerminalReceiptRef | undefined,
+  gateReceipt: string | undefined,
   io: CliIo,
   home: string,
   source?: { readonly sourceRunPath: string; readonly auditorSubject?: "judge" | "doctor" | undefined },
 ): Promise<void> {
   const faults: string[] = [];
-  const filed = gateFiled ?? await latestAuditedReceipt(auditedRunDirectory, officer.projectRoot, home, faults)
+  const receipt = gateReceipt ?? await latestAuditedReceipt(auditedRunDirectory, officer.projectRoot, home, faults)
     .catch((error: unknown) => { faults.push(`audited receipt unavailable for ${auditedRunDirectory}: ${errorText(error)}`); return undefined; });
-  const auditedReceipt = filed && basename(filed.receipt);
-  const round = filed?.round;
-  const seat = round && roleFromRunDirectory(auditedRunDirectory);
-  const { for: auditedRound, fault } = seat
-    ? { for: `${seat}#${round}`, fault: undefined }
-    : auditedReceipt === undefined ? {} : readAuditedRound(auditedRunDirectory, auditedReceipt);
-  if (fault !== undefined) faults.push(fault);
-  persistAdmittedAuditedLeg(officer.runDirectory, { for: auditedRound, auditedReceipt, ...source });
+  const auditedReceipt = receipt && basename(receipt);
+  persistAdmittedAuditedLeg(officer.runDirectory, { auditedReceipt, ...source });
   officer.auditedReceipt = auditedReceipt;
-  officer.auditedRound = auditedRound;
   for (const diagnostic of faults) {
     await retainPackageFault({ runDirectory: officer.runDirectory, diagnostic, io });
   }
@@ -1204,8 +1189,8 @@ async function auditSubmittedRole(
   // #1171 F2-R8: bind audit to the sealed identity carried on this turn's
   // settlement terminal — never the whole-leg latest accepted row (another
   // lawful public call may have sealed and passed台院 meanwhile).
-  const filed = turn.terminal.receipts?.at(-1);
-  if (!filed) throw new Error("accepted submission has no sealed receipt reference");
+  const auditedReceipt = turn.terminal.receipts?.at(-1)?.receipt;
+  if (!auditedReceipt) throw new Error("accepted submission has no sealed receipt reference");
   const gateSatisfied = (officer: GateOfficer, chainOrder?: readonly GateOfficer[]) =>
     officerSatisfiedByLiveChild(officer, resumedOfficer, chainOrder);
   if (admitted.role === "doctor") {
@@ -1237,7 +1222,7 @@ async function auditSubmittedRole(
               argv: ["--subject", subject, "--source-run", sourceRunDirectory],
               cwd: admitted.projectRoot, home: env.home, packageRoot: env.packageRoot,
               principalAuthority: env.principalAuthority,
-              correlationId: admitted.runId, auditedReceipt: filed,
+              correlationId: admitted.runId, auditedReceipt,
               ...(env.credentials === undefined ? {} : { credentials: env.credentials }),
               ...(env.hostAdapters === undefined ? { roleTurnHost: env.roleTurnHost } : { hostAdapters: env.hostAdapters }),
               ...(signal === undefined ? {} : { signal }),
@@ -1305,7 +1290,7 @@ async function auditSubmittedRole(
   } else {
     const summonOfficer = createDefaultGateOfficerSummon({
       io: { callerDiagnostic: io.callerDiagnostic ?? io.stderr },
-      auditedReceipt: filed,
+      auditedReceipt,
       cwd: admitted.projectRoot,
       home: env.home,
       packageRoot: env.packageRoot,

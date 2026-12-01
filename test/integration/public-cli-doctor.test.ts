@@ -561,7 +561,7 @@ test("Doctor Auditor escalation resumes the officer and settles without Doctor r
     assert.equal(first.terminal?.ticket, 43);
     assert.ok(auditorRunId);
     const resumed = await runAkRole(
-      ["resume", "--model", "test/caller-seat:high", "43", "auditor", "Owner answer"],
+      ["resume", "--model", "test/caller-seat:high", auditorRunId!, "Owner answer"],
       { packageRoot, home, cwd: project, io: captureIo().io, roleTurnHost: host },
     );
     assert.equal(resumed.exitCode, 0);

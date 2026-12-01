@@ -166,7 +166,7 @@ const SEAT_SPECS: readonly SeatTracerSpec[] = [
   },
 ];
 
-/** Every seat's leg is filed under this ticket, so the public address reaches it. */
+/** Ticket shared by the seat fixtures. */
 const TICKET = 1201;
 
 for (const spec of SEAT_SPECS) {
@@ -236,8 +236,7 @@ for (const spec of SEAT_SPECS) {
         "test/caller-seat:high",
         "--engine",
         "agy",
-        String(TICKET),
-        spec.role,
+        runId,
         "调用者原话",
       ], {
         packageRoot,

@@ -39,7 +39,7 @@ import { createMinimalHost } from "../helpers/role-turn-host-fixture.ts";
 /**
  * Reopen the volume a delivered record pointer names. The pointer is relative to
  * the leg; the terminal names the leg through the paths it already reports
- * (#1201: receipt, artifact, or the no-receipt run pointer — no run id).
+ * (#1201: receipt, artifact, or the no-receipt run pointer).
  */
 async function readDeliveredDetourVolume(
   terminal: TerminalResult,
@@ -776,7 +776,6 @@ test("public entry: explicit resume is a new scope; reused toolCallId stays isol
           io,
           credentials: { "openai-codex": true, xai: true },
           createRunId: () => runId,
-          // The leg is filed under a ticket so the public address reaches it.
           boundTicketNumber: 537,
           principalAuthority: piDurablePrincipalAuthority,
           roleTurnHost: reviewReadyHost(async (request) => {
@@ -850,7 +849,7 @@ test("public entry: explicit resume is a new scope; reused toolCallId stays isol
 
     const { io, stdout, stderr } = captureIo();
     let resumeScope: string | undefined;
-    const resumed = await runAkRole(["resume", "537", "judge"], {
+    const resumed = await runAkRole(["resume", runId], {
       packageRoot,
       home,
       cwd: project,

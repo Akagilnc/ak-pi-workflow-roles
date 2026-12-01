@@ -26,7 +26,7 @@ import {
   type GateOfficerSummon,
   type RunGatekeeperOptions,
 } from "./gatekeeper-role.ts";
-import type { TerminalReceiptRef, TerminalResult } from "./public-cli/terminal.ts";
+import type { TerminalResult } from "./public-cli/terminal.ts";
 import type { ReviewQueueWord } from "./review-submission.ts";
 import { deliveryLimitFromConfig } from "./receipt-delivery-policy.ts";
 
@@ -35,7 +35,7 @@ import { deliveryLimitFromConfig } from "./receipt-delivery-policy.ts";
  * Role modules must not own this drive seam — only project results.
  */
 export function createDefaultGateOfficerSummon(options: {
-  readonly auditedReceipt?: TerminalReceiptRef;
+  readonly auditedReceipt?: string;
   readonly cwd: string;
   readonly home?: string;
   readonly packageRoot?: string;

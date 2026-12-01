@@ -4,7 +4,7 @@ import { dirname } from "node:path";
 import type { TerminalResult, TerminalRoleOutcome } from "../../src/public-cli/terminal.ts";
 
 /**
- * The leg a terminal belongs to, read off the paths it reports (#1201: no run id):
+ * The leg a terminal belongs to, read off the paths it reports (#1201):
  * a receipt, else a published record, else the no-receipt run pointer.
  */
 export function terminalLegDirectory(terminal: TerminalResult | undefined): string {

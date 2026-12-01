@@ -147,7 +147,6 @@ export type AdmittedRoleInvocationBase = {
   readonly correlationId?: string;
   /** Receipt this call was admitted to review, independent of later re-summons. */
   auditedReceipt?: string | undefined;
-  auditedRound?: string | undefined;
   /** Direct callers retained across same-run resumes, in first-observed order. */
   readonly correlationIds?: readonly string[];
   /**
@@ -482,15 +481,13 @@ async function mergeInvocationIdentityPage(
 
 /**
  * What this officer audits, on its admitted section in one page write.
- * `for` (#1200) is the audited leg's「席#轮」at this admission: a new value
- * replaces the old one, none clears it. `sourceRunPath` (#747) is the parent
+ * `sourceRunPath` (#747) is the parent
  * --source-run path kept for officer resume lookup, given only by the admission
  * that first records it; it reuses the existing notary key and is never replaced.
  */
 export function persistAdmittedAuditedLeg(
   runDirectory: string,
   audited: {
-    readonly for: string | undefined;
     readonly auditedReceipt?: string | undefined;
     readonly sourceRunPath?: string;
     readonly auditorSubject?: "judge" | "doctor" | undefined;
@@ -510,7 +507,7 @@ export function persistAdmittedAuditedLeg(
         `persistAdmittedAuditedLeg refuses to replace ${current.sourceRunPath} with ${sourceRunPath}`,
       );
     }
-    const unchanged = current.auditedReceipt === audited.auditedReceipt && current.for === audited.for
+    const unchanged = current.auditedReceipt === audited.auditedReceipt
       && (sourceRunPath === undefined || current.sourceRunPath === sourceRunPath)
       && (auditorSubject === undefined || current.auditorSubject === auditorSubject);
     if (unchanged) return undefined;
@@ -519,7 +516,6 @@ export function persistAdmittedAuditedLeg(
       ...rest,
       ...(sourceRunPath === undefined ? {} : { sourceRunPath }),
       ...(auditorSubject === undefined ? {} : { auditorSubject }),
-      ...(audited.for === undefined ? {} : { for: audited.for }),
       ...(audited.auditedReceipt && { auditedReceipt: audited.auditedReceipt }),
     };
   });

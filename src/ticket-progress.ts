@@ -25,7 +25,7 @@ import { basename, dirname, join, relative, sep } from "node:path";
 import { resolveHostDossierLandingPath } from "./host-session-record.ts";
 import type { HostContext } from "./host-contracts.ts";
 import { runDirectoryFromHostContext } from "./host-contracts.ts";
-import { packagedGateStageLabel, receiptStatus } from "./packaged-role-registry.ts";
+import { receiptStatus } from "./packaged-role-registry.ts";
 import {
   isUnboundRunDirectory,
   sessionDirectoryOf,
@@ -37,7 +37,7 @@ import { PROGRESS_RECORD_KIND } from "./run-dossier-files.ts";
 import { runIdFromRunDirectory } from "./run-terminal-artifacts.ts";
 import { sitianReport } from "./sitian-facade.ts";
 import { parseSitianRecordText } from "./sitian-reader.ts";
-import { errnoCode, errorText, isRecord } from "./unknown-value.ts";
+import { errnoCode, isRecord } from "./unknown-value.ts";
 
 const CURRENT_FILENAME = "current.jsonl" as const;
 const RECEIPTS_DIRNAME = "receipts" as const;
@@ -48,11 +48,6 @@ export type TicketProgressLine = {
   readonly seat: string;
   /** Seat-local round; reviewer dual-lens uses `<n>.<lens>`. Empty while unbound. */
   readonly round: string;
-  /**
-   * #1200 `<seat>#<round>` this row reviews or fixes. Officer rows copy the value
-   * pinned at admission; fixer rows copy the receipt's own `for`. Absent otherwise.
-   */
-  readonly for?: string;
   /** This-round summons instruction bytes; empty string when none. */
   readonly instruction: string;
   /** `git rev-parse HEAD` at seal from the seat worktree; empty on failure. */
@@ -68,17 +63,15 @@ export type TicketProgressLine = {
 };
 
 /**
- * Append-only progress JSONL through the sole Sitian decoder: reachable rows
- * plus one diagnostic per malformed line.
+ * Read reachable progress rows; surface malformed lines without aborting seal or relocation.
  */
-function decodeProgressFile(path: string): {
-  readonly lines: TicketProgressLine[];
-  readonly malformed: readonly string[];
-} {
-  if (!existsSync(path)) return { lines: [], malformed: [] };
-  const text = readFileSync(path, "utf8");
-  if (text.trim() === "") return { lines: [], malformed: [] };
-  const { records, diagnostics } = parseSitianRecordText(text);
+export function readTicketProgressLines(ticketDirectory: string): TicketProgressLine[] {
+  const path = join(ticketDirectory, CURRENT_FILENAME);
+  if (!existsSync(path)) return [];
+  const { records, diagnostics } = parseSitianRecordText(readFileSync(path, "utf8"));
+  for (const { line, error } of diagnostics) {
+    process.stderr.write(`[ticket-progress] ${path} has malformed row(s); keeps reachable rows and retains the diagnostic: line ${line}: ${error}\n`);
+  }
   const lines: TicketProgressLine[] = [];
   for (const record of records) {
     const parsed: unknown = record;
@@ -86,29 +79,7 @@ function decodeProgressFile(path: string): {
     if (typeof parsed.seat !== "string" || typeof parsed.round !== "string") continue;
     lines.push(parsed as unknown as TicketProgressLine);
   }
-  return {
-    lines,
-    malformed: diagnostics.map((diagnostic) => `line ${diagnostic.line}: ${diagnostic.error}`),
-  };
-}
-
-/**
- * Same posture as run-dossier row files: malformed lines leave diagnostics on
- * stderr and do not abort seal/relocate.
- */
-function readProgressFile(path: string): TicketProgressLine[] {
-  const { lines, malformed } = decodeProgressFile(path);
-  for (const diagnostic of malformed) {
-    process.stderr.write(
-      `[ticket-progress] ${path} has malformed row(s); keeps reachable rows and retains the diagnostic: ${diagnostic}\n`,
-    );
-  }
   return lines;
-}
-
-/** Progress rows of a ticket: its append-only `current.jsonl`. */
-export function readTicketProgressLines(ticketDirectory: string): TicketProgressLine[] {
-  return readProgressFile(join(ticketDirectory, CURRENT_FILENAME));
 }
 
 function roundBaseNumber(round: string): number {
@@ -189,43 +160,6 @@ export function statusAndSummaryFromPayload(payload: unknown): {
     ...(status === undefined ? {} : { status }),
     ...(summary === undefined ? {} : { summary }),
   };
-}
-
-/**
- * #1200「审 谁#轮」at officer admission: the row of the receipt under review,
- * found by its name. A receipt with no row (unbound, or never accepted) has no
- * round. A progress file that cannot be read or has malformed rows has none
- * either and returns the cause for the caller to retain — the officer still runs.
- */
-export function readAuditedRound(auditedRunDirectory: string, receiptName: string): {
-  readonly for?: string;
-  readonly fault?: string;
-} {
-  try {
-    const subjectDirectory = subjectDirectoryOfRun(auditedRunDirectory);
-    if (subjectDirectory === undefined) return {};
-    const path = join(subjectDirectory, CURRENT_FILENAME);
-    const { lines, malformed } = decodeProgressFile(path);
-    if (malformed.length > 0) {
-      throw new Error(`${path} has malformed row(s): ${malformed.join("; ")}`);
-    }
-    const ref = receiptReference(auditedRunDirectory, receiptName);
-    const row = lines.filter(line => line.receipt === ref).at(-1);
-    return row === undefined ? {} : { for: `${row.seat}#${row.round}` };
-  } catch (error) {
-    return { fault: `audited round unavailable for ${auditedRunDirectory}: ${errorText(error)}` };
-  }
-}
-
-/**
- * The row's `for`: gate officers copy the admission pin; the fixer's receipt
- * reports its own (copied when it is a string, never checked). No other seat has one.
- */
-function forOfSealedRow(auditedRound: string | undefined, seat: string, payload: unknown): string | undefined {
-  const reported = packagedGateStageLabel(seat) !== undefined
-    ? auditedRound
-    : seat === "fixer" && isRecord(payload) ? payload.for : undefined;
-  return typeof reported === "string" ? reported : undefined;
 }
 
 export type WorktreeHeadCapture = {
@@ -340,7 +274,6 @@ export function landTicketProgressForSealedSubmission(input: {
   readonly fields: ReturnType<typeof statusAndSummaryFromPayload>;
   readonly receipt: string;
   readonly role: string;
-  readonly accepted: unknown;
   readonly sealHead: WorktreeHeadCapture;
   readonly lens?: string;
   readonly call: ProgressRowCall;
@@ -351,13 +284,11 @@ export function landTicketProgressForSealedSubmission(input: {
     runDirectory,
     receipt: input.receipt,
     role: input.role,
-    accepted: input.accepted,
     fields: input.fields,
     sealHead: input.sealHead,
     call: input.call,
     ...(input.lens === undefined ? {} : { lens: input.lens }),
     sessionFile: progressSessionAbsolute(runDirectory, input.context),
-    auditedRound: input.context.auditedRound,
     instruction: typeof input.context.summonsInstruction === "string"
       ? input.context.summonsInstruction
       : "",
@@ -374,11 +305,9 @@ export function landTicketProgress(input: {
   readonly runDirectory: string;
   readonly receipt: string;
   readonly role: string;
-  readonly accepted: unknown;
   readonly sealHead: WorktreeHeadCapture;
   readonly lens?: string;
   readonly sessionFile: string | undefined;
-  readonly auditedRound?: string | undefined;
   readonly instruction: string;
   readonly call: ProgressRowCall;
 }): TicketProgressLine | undefined {
@@ -407,13 +336,11 @@ export function landTicketProgress(input: {
     ? ""
     : relative(subjectDirectory, input.sessionFile).split(sep).join("/");
   const { status, summary } = input.fields;
-  const reviewed = forOfSealedRow(input.auditedRound, input.role, input.accepted);
   const instruction = input.instruction;
   const line: TicketProgressLine = {
     at: new Date().toISOString(),
     seat: input.role,
     round,
-    ...(reviewed === undefined ? {} : { for: reviewed }),
     instruction,
     head: input.sealHead.head,
     ...(status === undefined ? {} : { status }),
@@ -473,7 +400,9 @@ export function relocateTicketProgressForLeg(input: {
     // mirror-suffix branch.
     const lens = lensFromRunDirectory(input.runDirectory, pending[0]!.seat, rows);
     for (const line of pending) {
-      const moved = { ...line, round: nextRoundFromLines(ticketLines, line.seat, lens) };
+      // Old unbound staging may still carry the retired column. Leave the original alone.
+      const { for: _legacy, ...fields } = line as TicketProgressLine & { for?: unknown };
+      const moved = { ...fields, round: nextRoundFromLines(ticketLines, line.seat, lens) };
       published.set(line.receipt, moved);
       ticketLines.push(moved);
     }

@@ -580,7 +580,7 @@ test.each([1, 2])("#969 non-pi 给事中上呈 restores the parent with missing 
     const lostChild = result.terminal.receipts![0]!.receipt;
     const lostParent = join(parentDirectory, `receipts/${missing}.json`);
     await Promise.all([rm(lostChild), rm(lostParent)]);
-    const resumed = await runAkRole(["resume", "924", result.terminal.roleOutcome.role], {
+    const resumed = await runAkRole(["resume", result.terminal.runId!], {
       home, packageRoot, cwd: project, io: captureIo().io,
       roleTurnHost: host, hostAdapters: [adapter("pi", host)],
     });
@@ -603,16 +603,16 @@ test.each([1, 2])("#969 non-pi 给事中上呈 restores the parent with missing 
     // names the 给事中 round the gate handed it.
     assert.deepEqual(
       readTicketProgressLines(join(home, ".ak-roles", "books", "project", "924"))
-        .map((line) => [line.seat, line.round, line.for]),
+        .map((line) => [line.seat, line.round]),
       [
-        ["diarist", "1", undefined],
-        ["secretariat", "1", undefined],
-        ["countersign", "1", "secretariat#1"],
-        ["notary", "1", "countersign#1"],
-        ["secretariat", "2", undefined],
-        ["countersign", "2", "secretariat#2"],
-        ["countersign", "3", "secretariat#2"],
-        ["notary", "2", "countersign#3"],
+        ["diarist", "1"],
+        ["secretariat", "1"],
+        ["countersign", "1"],
+        ["notary", "1"],
+        ["secretariat", "2"],
+        ["countersign", "2"],
+        ["countersign", "3"],
+        ["notary", "2"],
       ],
     );
   });

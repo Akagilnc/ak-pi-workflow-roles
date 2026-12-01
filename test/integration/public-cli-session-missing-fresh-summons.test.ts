@@ -317,8 +317,7 @@ test("#1253 direct summons mints once after session-id-missing and matches ak-ro
     await setControl(controlPath, []);
     const manual = captureIo();
     const manualResume = await runAkRole(
-      // The seat's most recently active leg under the ticket is the one just born.
-      ["resume", String(TICKET), "notary"],
+      ["resume", runIdOf(manualRuns[0]!)],
       callEnv(home, project, manual),
     );
     assert.notEqual(manualResume.exitCode, 0, explain(manual, await readHostLog(logPath)));
@@ -341,7 +340,6 @@ test("#1253 gate summons mints once after the in-place loop returns session-id-m
     const first = captureIo();
     const sealed = await runAkRole(
       ["countersign", "--project", project, "裁：本票是否足以开工。"],
-      // Filed under the ticket so the public address reaches the countersign leg.
       { ...callEnv(home, project, first), boundTicketNumber: TICKET },
     );
     assert.equal(sealed.exitCode, 0, explain(first, await readHostLog(logPath)));
@@ -358,7 +356,7 @@ test("#1253 gate summons mints once after the in-place loop returns session-id-m
     ], { sticky: true });
     const resumed = captureIo();
     const result = await runAkRole(
-      ["resume", String(TICKET), "countersign", "再核这一轮。"],
+      ["resume", runIdOf(countersigns[0]!), "再核这一轮。"],
       callEnv(home, project, resumed),
     );
     const log = await readHostLog(logPath);
