@@ -26,7 +26,7 @@ import {
 } from "./run-lifecycle.ts";
 import { parseAutoResumeLimit } from "./config.ts";
 import { processCancelSignalName } from "./process-cancel.ts";
-import { isLawfulTypedTerminalOutcome, formatTerminalResult, receiptErrorRows, type TerminalArtifactRef, type TerminalResult, type TerminalRoleName } from "./terminal.ts";
+import { isLawfulTypedTerminalOutcome, formatTerminalResult, receiptErrorRows, runIdRow, type TerminalArtifactRef, type TerminalResult, type TerminalRoleName } from "./terminal.ts";
 import {
   attachRecordedSubmissions,
   besideConclusion,
@@ -62,9 +62,18 @@ export async function presentSeatVolume(
   seat: Pick<import("../public-role-summons.ts").PublicSummonResult, "terminal" | "admitted" | "runDirectory"> | undefined,
   io: CliIo, delivery: VolumeDelivery,
 ): Promise<void> {
-  if (!seat?.terminal || (delivery === "discarded" && !seat.terminal.receiptErrors?.length)) return;
+  if (!seat?.terminal) return;
   const dir = seat.admitted?.runDirectory ?? seat.runDirectory;
   if (dir) await presentTerminal(seat.terminal, { ...io, omitFailureStderrDiagnostic: true }, dir, delivery);
+}
+
+function presentReceiptErrors(terminal: TerminalResult, io: CliIo): void {
+  for (const row of receiptErrorRows(terminal)) (io.callerDiagnostic ?? io.stderr)(`${row}\n`);
+}
+
+export async function presentRetryReceiptErrors(terminal: TerminalResult | undefined, io: CliIo, runDirectory: string): Promise<void> {
+  if (terminal?.receiptErrors?.length) await besidePresentation(runDirectory, io,
+    "retry receipt errors", () => presentReceiptErrors(terminal, io));
 }
 
 export async function presentTerminal(terminal: TerminalResult, io: CliIo, runDirectory: string, delivery: VolumeDelivery = "returned"): Promise<void> {
@@ -73,7 +82,11 @@ export async function presentTerminal(terminal: TerminalResult, io: CliIo, runDi
   await besidePresentation(runDirectory, io, "terminal presentation", () => {
     if (delivery !== "discarded" && io.stdout !== discardStdout) io.stdout(formatTerminalResult(terminal));
     else if (delivery !== "returned") {
-      for (const row of receiptErrorRows(terminal)) (io.callerDiagnostic ?? io.stderr)(`${row}\n`);
+      if (terminal.runId) {
+        const write = io.stdout === discardStdout ? io.callerDiagnostic ?? io.stderr : io.stdout;
+        write(`${runIdRow(terminal.runId)}\n`);
+      }
+      presentReceiptErrors(terminal, io);
     }
     if (delivery !== "discarded" && io.stderr !== discardStdout && (terminal.roleOutcome.kind === "failure" || terminal.roleOutcome.kind === "no_receipt")) {
       presentFailureDiagnostic(terminal, io);
@@ -412,7 +425,7 @@ export async function runWithAutoResumeLoop<
         stoppedResult = result;
         break;
       }
-      if (terminal) await presentTerminal(terminal, options.io, options.admitted.runDirectory, "discarded");
+      await presentRetryReceiptErrors(terminal, options.io, options.admitted.runDirectory);
     } else {
       if (autoResumeAttempts >= limit) {
         endReason = "auto-resume budget exhausted";

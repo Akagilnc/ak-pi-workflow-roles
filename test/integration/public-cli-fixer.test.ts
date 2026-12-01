@@ -239,7 +239,6 @@ test("ak-role resume continues fixer with preserved plan phase and exact session
           cwd: project,
           credentials: { "openai-codex": true, xai: true },
           createRunId: () => runId,
-          // Filed under a ticket so the public address reaches the leg.
           boundTicketNumber: 1201,
           io,
           roleTurnHost: roleTurnHostFromLegacyPiRunner({
@@ -281,7 +280,7 @@ test("ak-role resume continues fixer with preserved plan phase and exact session
 
     const { io, stdout } = captureIo();
     let resumeArgs: string[] | undefined;
-    const resumed = await runAkRole(["resume", "--model", "test/caller-seat:high", "1201", "fixer"], {
+    const resumed = await runAkRole(["resume", "--model", "test/caller-seat:high", runId], {
       packageRoot,
       home,
       cwd: project,

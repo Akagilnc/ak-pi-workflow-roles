@@ -7,10 +7,11 @@ import { randomUUID } from "node:crypto";
 import { basename, join } from "node:path";
 import { lstat, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 
-import { filedTicketNumber, sessionFileOf, subjectDirectoryOfRun } from "../role-run-placement.ts";
+import { sessionFileOf, subjectDirectoryOfRun, ticketNumberOfSubjectDirectory } from "../role-run-placement.ts";
 
 import {
   TERMINAL_COURT_ATTEMPT_FIELD,
+  runIdFromRunDirectory,
   writeRunTerminal,
 } from "../run-terminal-artifacts.ts";
 
@@ -235,13 +236,14 @@ export async function noteSettlementFault(
 export function filedIdentity(
   runDirectory: string,
   filed: readonly TerminalReceiptRef[] = [],
-): Pick<TerminalResult, "ticket" | "receipts"> {
+): Pick<TerminalResult, "ticket" | "receipts" | "runId"> {
   const subjectDirectory = subjectDirectoryOfRun(runDirectory);
-  if (subjectDirectory === undefined) return {};
-  const ticket = filedTicketNumber(runDirectory);
+  const ticket = ticketNumberOfSubjectDirectory(subjectDirectory);
+  const runId = runIdFromRunDirectory(runDirectory);
   return {
+    ...(runId && { runId }),
     ...(ticket === undefined ? {} : { ticket }),
-    ...(filed.length === 0 ? {} : {
+    ...(subjectDirectory === undefined || filed.length === 0 ? {} : {
       receipts: filed.map(({ receipt, round }) => ({ receipt: join(subjectDirectory, receipt), ...(round && { round }) })),
     }),
   };

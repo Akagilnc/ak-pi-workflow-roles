@@ -36,7 +36,7 @@ import {
   formatTokensCompact,
   formatUsdPrecise,
 } from "./human-format.ts";
-import { filedTicketNumber, listBookRunDirectories, sessionDirectoryOf, subjectDirectoryOfRun } from "./role-run-placement.ts";
+import { listBookRunDirectories, sessionDirectoryOf, subjectDirectoryOfRun, ticketNumberOfSubjectDirectory } from "./role-run-placement.ts";
 import { sitianVolumeDirectory } from "./sitian-appender.ts";
 import { isPositiveTicketNumber, readRunTicketNumber } from "./run-ticket-number.ts";
 import {
@@ -268,7 +268,7 @@ type InvocationInfo = {
   correlationId?: string;
 };
 
-async function readInvocation(runDir: string): Promise<InvocationInfo | undefined> {
+async function readInvocation(runDir: string, subjectDirectory: string | undefined): Promise<InvocationInfo | undefined> {
   try {
     // One read of the leg's state rows serves both the invocation page and its ticket.
     const rows = readStateControlRowsSync(runDir);
@@ -296,7 +296,7 @@ async function readInvocation(runDir: string): Promise<InvocationInfo | undefine
     }
     // A flat legacy leg's placement is on its pages: board first, then
     // migration-derived (never forges board). A subject-tree leg's is its directory.
-    const ticketNumber = subjectDirectoryOfRun(runDir) === undefined
+    const ticketNumber = subjectDirectory === undefined
       ? await readRunTicketNumber(runDir, rows)
       : undefined;
     if (ticketNumber !== undefined) info.ticketNumber = ticketNumber;
@@ -453,7 +453,7 @@ async function parseRunDirectory(
 async function parseRun(ledgerDir: string, issueNumber: number, runId: string): Promise<ParsedRun> {
   const runDir = join(ledgerDir, "issues", String(issueNumber), "runs", runId);
   const ledgerCoord = ["issues", String(issueNumber), "runs", runId].join("/");
-  return parseRunDirectory(runDir, ledgerCoord, await readInvocation(runDir));
+  return parseRunDirectory(runDir, ledgerCoord, await readInvocation(runDir, subjectDirectoryOfRun(runDir)));
 }
 
 async function listRunIds(ledgerDir: string, issueNumber: number): Promise<string[]> {
@@ -682,9 +682,10 @@ export async function buildTicketTrajectoryBookIndex(
   const runsByTicket = new Map<number, FlatRunTicketBinding[]>();
   const unboundRuns: FlatRunTicketBinding[] = [];
   for (const runDir of await listBookRunDirectories(root)) {
-    const invocation = await readInvocation(runDir);
+    const subjectDirectory = subjectDirectoryOfRun(runDir);
+    const invocation = await readInvocation(runDir, subjectDirectory);
     const rel = relative(root, runDir).split(sep).join("/");
-    const ticketNumber = filedTicketNumber(runDir) ?? invocation?.ticketNumber;
+    const ticketNumber = ticketNumberOfSubjectDirectory(subjectDirectory) ?? invocation?.ticketNumber;
     const binding: FlatRunTicketBinding = {
       runDir,
       runFolder: basename(runDir),

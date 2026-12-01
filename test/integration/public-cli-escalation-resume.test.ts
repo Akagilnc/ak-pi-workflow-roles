@@ -60,11 +60,11 @@ type Observation = {
   }[];
   /** Resume the officer the first call presented, by its public address. */
   resume(message?: string, io?: CliIo): Promise<CliResult>;
-  resumeSeat(seat: string, message?: string, io?: CliIo): Promise<CliResult>;
+  resumeLeg(id: string, message?: string, io?: CliIo): Promise<CliResult>;
+  readonly ids: Record<string, string>;
   /** A caller's own `ak-role notary --source-run <judge leg>`. */
   summonNotary(): Promise<CliResult>;
-  /** Ticket progress rows of one seat, in order: `[round, for]`. */
-  rounds(seat: string): [string, string | undefined][];
+  rounds(seat: string): string[];
   rows(seat: string): TicketProgressLine[];
   readonly ticketDirectory: string;
 };
@@ -207,7 +207,7 @@ async function runJudge(
       ticketDirectory,
       rows: (seat) => readTicketProgressLines(ticketDirectory).filter((line) => line.seat === seat),
       rounds(seat) {
-        return this.rows(seat).map((line) => [line.round, line.for]);
+        return this.rows(seat).map(line => line.round);
       },
       summonNotary: () => run(["notary", "--source-run", parent.runDirectory]),
       first,
@@ -219,11 +219,11 @@ async function runJudge(
       parentMessages,
       judgeSubmissions,
       officerSessions,
-      resumeSeat: (seat: string, message?: string, io?: CliIo) =>
-        run(["resume", String(TICKET), seat, ...(message === undefined ? [] : [message])], io),
+      ids: Object.fromEntries(identities.map(({ role, runId }) => [role, runId])),
+      resumeLeg: (id, message, io) => run(["resume", id, ...(message === undefined ? [] : [message])], io),
       async resume(message?: string, io?: CliIo) {
         assert.equal(first.terminal?.ticket, TICKET);
-        return this.resumeSeat(first.terminal!.roleOutcome.role, message, io);
+        return this.resumeLeg(first.terminal!.runId!, message, io);
       },
     });
   }, { prefix: "ak-1057-resume-" });
@@ -284,13 +284,13 @@ test("#1057 a public judge verdict passes both audit gates and is accepted", asy
     assert.equal(observed.first.terminal?.roleOutcome.kind, "accepted");
     assert.deepEqual(observed.first.terminal?.roleOutcome.payloads?.at(-1), VERDICT);
     assert.equal((await readRoleRunIdentity(observed.parentRunDirectory))?.state, "terminal");
-    // #1200: the Judge sealed twice in one turn; both gates name the one they audited.
-    assert.deepEqual(observed.rounds("judge"), [["1", undefined], ["2", undefined]]);
-    assert.deepEqual(observed.rounds("notary"), [["1", "judge#2"]]);
-    assert.deepEqual(observed.rounds("auditor"), [["1", "judge#2"]]);
+    // The Judge sealed twice in one turn; each officer sealed once.
+    assert.deepEqual(observed.rounds("judge"), ["1", "2"]);
+    assert.deepEqual(observed.rounds("notary"), ["1"]);
+    assert.deepEqual(observed.rounds("auditor"), ["1"]);
     // A caller's own --source-run pins through the same admission.
     assert.equal((await observed.summonNotary()).exitCode, 0);
-    assert.deepEqual(observed.rounds("notary"), [["1", "judge#2"], ["2", "judge#2"]]);
+    assert.deepEqual(observed.rounds("notary"), ["1", "2"]);
     // #1300: the audited leg's one ledger holds its identity too. Unreadable or with a
     // malformed line, the summons is refused at admission and no officer round is filed.
     const notaryRun = join(observed.ticketDirectory, observed.rows("notary")[0]!.receipt, "../..");
@@ -317,7 +317,7 @@ test("#1057 a public judge verdict passes both audit gates and is accepted", asy
     await rename(receipts, `${receipts}.saved`);
     await writeFile(receipts, "not a folder", "utf8");
     assert.equal((await observed.summonNotary()).exitCode, 0);
-    assert.deepEqual(observed.rounds("notary").at(-1), ["3", undefined]);
+    assert.deepEqual(observed.rounds("notary").at(-1), "3");
     assert.equal(readPageSync(notaryRun, "admitted")?.auditedReceipt, undefined);
     assert.equal(diagnostics(), 1);
     // Nothing was named for review, so that officer's failed resume asks after no
@@ -329,7 +329,7 @@ test("#1057 a public judge verdict passes both audit gates and is accepted", asy
       + sessionFaultNotes(sessionFileOf(observed.parentRunDirectory)).length;
     const before = notes();
     notaryFails = true;
-    assert.equal((await observed.resumeSeat("notary", RULING)).exitCode, 1);
+    assert.equal((await observed.resumeLeg(observed.ids.notary!, RULING)).exitCode, 1);
     assert.equal(notes(), before);
   }, [{ ...VERDICT, mark: 0 }, VERDICT]);
 });
@@ -442,12 +442,9 @@ test("#1057 an auditor continue after escalation resumes the Judge for a revised
     assert.deepEqual(continued.terminal?.roleOutcome.payloads?.at(-1), revised);
     const { rows } = await readRecordedSubmissionRows(observed.project, observed.parentRunId, observed.home);
     assert.equal(rows.filter((row) => row.role === "judge" && row.kind === "accepted").length, 2);
-    // #1200: the ruling resumed the auditor directly — still the round it was
-    // summoned for; the re-summons after the revised verdict name the new round
-    // and leave earlier rows as they were.
-    assert.deepEqual(observed.rounds("judge"), [["1", undefined], ["2", undefined]]);
-    assert.deepEqual(observed.rounds("notary"), [["1", "judge#1"], ["2", "judge#2"]]);
-    assert.deepEqual(observed.rounds("auditor"), [["1", "judge#1"], ["2", "judge#1"], ["3", "judge#2"]]);
+    assert.deepEqual(observed.rounds("judge"), ["1", "2"]);
+    assert.deepEqual(observed.rounds("notary"), ["1", "2"]);
+    assert.deepEqual(observed.rounds("auditor"), ["1", "2", "3"]);
   });
 });
 
@@ -473,10 +470,8 @@ test("#1057 a non-three-state auditor conclusion resumes that officer", async ()
     assert.equal(auditorSessions[1]?.continuation, "resume");
     assert.deepEqual(auditorSessions[1]?.activation, auditorSessions[0]?.activation);
     assert.deepEqual(observed.first.terminal?.roleOutcome.payloads?.at(-1), VERDICT);
-    // #1200: the unreadable receipt was accepted, so it and the re-asked one are
-    // two rows and two rounds for the same audited round; the second row's
-    // instruction is the re-ask.
-    assert.deepEqual(observed.rounds("auditor"), [["1", "judge#1"], ["2", "judge#1"]]);
+    // The auditor sealed twice: the second instruction is the re-ask.
+    assert.deepEqual(observed.rounds("auditor"), ["1", "2"]);
     assert.equal(observed.rows("auditor")[1]?.instruction, auditorSessions[1]?.prompt);
   });
 });
@@ -558,26 +553,23 @@ test("#1057 a new judge verdict after acceptance runs the audits again", async (
     }
     throw new Error(`unexpected nested role: ${role ?? "(missing)"}`);
   }, () => ({ code: 0, stderr: "", verdict: ++judgeResumes === 1 ? revised : next }), async (observed) => {
-    // #1200: the first verdict reported no ticket, so both officers were summoned
-    // with no round to name. The auditor's continue resumed the Judge inside the
-    // same call; the revised verdict reported the ticket and filed the leg. Filing
-    // does not fill those first rows in; the re-summons name the new round.
+    // The first verdict was unbound. The revised verdict filed the leg;
+    // both officers' own rounds continue across filing.
     assert.equal(observed.first.terminal?.roleOutcome.role, "judge");
     assert.equal(observed.first.terminal?.roleOutcome.kind, "accepted");
     assert.deepEqual(observed.first.terminal?.roleOutcome.payloads?.at(-1), revised);
     assert.deepEqual([notaryCalls, auditorCalls], [2, 2]);
-    assert.deepEqual(observed.rounds("notary"), [["1", undefined], ["2", "judge#2"]]);
-    assert.deepEqual(observed.rounds("auditor"), [["1", undefined], ["2", "judge#2"]]);
-    // The leg is now under its ticket, so the public address reaches it.
-    const resumed = await observed.resumeSeat("judge", "new review");
+    assert.deepEqual(observed.rounds("notary"), ["1", "2"]);
+    assert.deepEqual(observed.rounds("auditor"), ["1", "2"]);
+    const resumed = await observed.resumeLeg(observed.ids.judge!, "new review");
     assert.equal(resumed.exitCode, 0);
     assert.equal(notaryCalls, 3);
     assert.equal(auditorCalls, 3);
     assert.equal(resumed.terminal?.roleOutcome.role, "judge");
     assert.equal(resumed.terminal?.roleOutcome.kind, "accepted");
     assert.deepEqual(resumed.terminal?.roleOutcome.payloads?.at(-1), next);
-    assert.deepEqual(observed.rounds("notary"), [["1", undefined], ["2", "judge#2"], ["3", "judge#3"]]);
-    assert.deepEqual(observed.rounds("auditor"), [["1", undefined], ["2", "judge#2"], ["3", "judge#3"]]);
+    assert.deepEqual(observed.rounds("notary"), ["1", "2", "3"]);
+    assert.deepEqual(observed.rounds("auditor"), ["1", "2", "3"]);
   }, [{ status: "converged", mark: 1 }]);
 });
 
@@ -605,7 +597,7 @@ test("#1195 cross-submission resume of prior auditor does not skip new seal's no
   }, () => ({ code: 0, stderr: "", verdict: next }), async (observed) => {
     assertEscalationPresented(observed, "auditor", { status: "escalate", mark: 4 });
     // New parent seal B while old auditor is still escalated.
-    const second = await observed.resumeSeat("judge", "new review");
+    const second = await observed.resumeLeg(observed.ids.judge!, "new review");
     assert.equal(second.exitCode, 0);
     assert.equal(notaryCalls, 2, "second seal must enter notary");
     assert.equal(second.terminal?.roleOutcome.role, "notary");
@@ -616,7 +608,7 @@ test("#1195 cross-submission resume of prior auditor does not skip new seal's no
       "escalate",
     );
     // Resume seal-1 auditor; must not settle seal-2 as fully audited (no judge accepted).
-    const afterOld = await observed.resumeSeat("auditor", RULING);
+    const afterOld = await observed.resumeLeg(observed.ids.auditor!, RULING);
     assert.equal(afterOld.exitCode, 0);
     assert.equal(auditorCalls, 2, "old auditor resume converges once");
     assert.ok(notaryCalls >= 2, "seal-2 still has its own notary path");
@@ -625,22 +617,21 @@ test("#1195 cross-submission resume of prior auditor does not skip new seal's no
       "judge",
       "prior auditor must not finish a foreign parent seal as accepted",
     );
-    // #1200: the Judge sealed round 2 after the first auditor was admitted and
-    // no gate summoned that auditor again — resumed, it still names round 1.
-    assert.deepEqual(observed.rounds("judge"), [["1", undefined], ["2", undefined]]);
-    assert.deepEqual(observed.rounds("auditor"), [["1", "judge#1"], ["2", "judge#1"]]);
-    // A summons the notary leg's writer lease refuses is not an admission: the
-    // Judge seals round 3 while another writer holds that leg, the notary never
-    // runs, and resumed directly afterwards it still names round 2.
-    assert.deepEqual(observed.rounds("notary").at(-1), ["3", "judge#2"]);
+    const auditorLeg = join(observed.ticketDirectory, observed.rows("auditor")[0]!.receipt, "../..");
+    assert.equal(readPageSync(auditorLeg, "admitted")?.auditedReceipt, "1.json");
+    assert.deepEqual(observed.rounds("judge"), ["1", "2"]);
+    assert.deepEqual(observed.rounds("auditor"), ["1", "2"]);
+    // Refusing admission leaves the notary pinned to its prior receipt.
+    assert.deepEqual(observed.rounds("notary").at(-1), "3");
     const notaryLock = join(observed.ticketDirectory, observed.rows("notary")[0]!.receipt, "../../writer.lock");
     await writeFile(notaryLock, `${process.pid}\n`, "utf8");
-    const refused = await observed.resumeSeat("judge", "new review");
+    const refused = await observed.resumeLeg(observed.ids.judge!, "new review");
     assert.notEqual(refused.exitCode, 0);
     assert.equal(notaryCalls, 3, "the refused summons must not reach the notary");
-    assert.deepEqual(observed.rounds("judge").at(-1), ["3", undefined]);
+    assert.deepEqual(observed.rounds("judge").at(-1), "3");
     await rm(notaryLock);
-    assert.equal((await observed.resumeSeat("notary", RULING)).exitCode, 0);
-    assert.deepEqual(observed.rounds("notary").at(-1), ["4", "judge#2"]);
+    assert.equal((await observed.resumeLeg(observed.ids.notary!, RULING)).exitCode, 0);
+    assert.deepEqual(observed.rounds("notary").at(-1), "4");
+    assert.equal(readPageSync(join(notaryLock, ".."), "admitted")?.auditedReceipt, "2.json");
   });
 });

@@ -584,7 +584,7 @@ test("#1195 countersign resubmission keeps notary identity and its separate clau
     if (notaryPrompts.length < 2) {
       const resumeIo = captureIo();
       finalResult = await runAkRole(
-        ["resume", "--model", "test/caller-seat:high", "1195", "countersign", "rewrite after bounce"],
+        ["resume", "--model", "test/caller-seat:high", runId, "rewrite after bounce"],
         {
           packageRoot,
           home,

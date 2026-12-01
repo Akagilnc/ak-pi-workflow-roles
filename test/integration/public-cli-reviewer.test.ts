@@ -476,12 +476,10 @@ test("default dual-lens admits both axes without a parent run", async () => {
     assert.equal(result.terminal?.reviewerChildren?.correctness?.roleOutcome.kind, "accepted");
 
     // #1199: dual-lens rounds are independent (`<n>.<lens>`); no occupancy placeholders.
-    // #1201: each lens reports its own rounds and receipts — the rows it wrote, no run id.
+    // #1201: each lens reports its own rounds and receipts — the rows it wrote.
     const bookKey = resolveBookKeyFromGit(project);
     const ticketDir = join(home, ".ak-roles", "books", bookKey, "1171");
     const progress = readTicketProgressLines(ticketDir).filter((line) => line.seat === "reviewer");
-    // #1200: 御史台 audits no leg — neither lens's rows name a round.
-    assert.equal(progress.some((line) => "for" in line), false);
     const legByLens: Record<string, string> = {};
     for (const lens of ["completeness", "correctness"] as const) {
       const child: TerminalResult | undefined = result.terminal?.reviewerChildren?.[lens];
@@ -512,11 +510,11 @@ test("default dual-lens admits both axes without a parent run", async () => {
       );
     }
 
-    // #1201: a lens-suffixed round names that lens's leg.
+    // Each lens has its own resumable id; the batch has none.
     for (const lens of ["correctness", "completeness"] as const) {
       const before = captured.length;
       const resumed = await runAkRole(
-        ["resume", "--model", "test/caller-seat:high", "1171", `reviewer#1.${lens}`],
+        ["resume", "--model", "test/caller-seat:high", result.terminal!.reviewerChildren![lens]!.runId!],
         {
           packageRoot,
           home,
@@ -953,7 +951,6 @@ test("ak-role resume continues reviewer with fixed base", async () => {
         cwd: project,
         credentials: { "openai-codex": true, xai: true },
         createRunId: () => runId,
-        // Filed under the ticket from admission so the public address reaches the leg.
         boundTicketNumber: 1171,
         io,
         roleTurnHost: reviewerHost(async (args) => {
@@ -987,7 +984,7 @@ test("ak-role resume continues reviewer with fixed base", async () => {
     let resumeStdin: string | undefined;
     let resumeCwd: string | undefined;
     const resumed = await runAkRole([
-      "resume", "--model", "test/caller-seat:high", "--engine", "agy", "1171", "reviewer",
+      "resume", "--model", "test/caller-seat:high", "--engine", "agy", runId,
       "调用者原话",
     ], {
       packageRoot,
@@ -1099,7 +1096,7 @@ test("default dual-lens from subdirectory admits caller project and shares ticke
     const { io: resumeIo, stdout: resumeStdout } = captureIo();
     let resumeCwd: string | undefined;
     const resumed = await runAkRole(
-      ["resume", "--model", "test/caller-seat:high", "1171", "reviewer#1.completeness"],
+      ["resume", "--model", "test/caller-seat:high", batch.terminal!.reviewerChildren!.completeness!.runId!],
       {
         packageRoot,
         home,
@@ -1156,7 +1153,7 @@ test("default dual-lens relative --project and inline --base fail closed like si
         }),
       });
       assert.equal(batch.exitCode, 1, batchStdout.join(""));
-      // The failed child names its leg through its error record path (no run id).
+      // The failed child's error record points to its own leg.
       const admitted = (readPageSync(
         terminalLegDirectory(batch.terminal?.reviewerChildren?.completeness),
         "admitted",

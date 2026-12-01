@@ -220,7 +220,7 @@ test("ak-role resume continues gleaner-left on the exact session and base", asyn
     });
     const { io, stdout } = captureIo();
     let resumeArgs: string[] | undefined;
-    const resumed = await runAkRole(["resume", "--model", "test/caller-seat:high", "1201", "gleaner-left"], {
+    const resumed = await runAkRole(["resume", "--model", "test/caller-seat:high", runId], {
       home,
       packageRoot,
       cwd: project,
@@ -292,7 +292,7 @@ test("gleaner-left resume timeout is not masked by a prior-attempt residual", as
     assert.equal(first.terminal?.roleOutcome.kind, "no_receipt");
 
     const { io, stdout } = captureIo();
-    const resumed = await runAkRole(["resume", "--model", "test/caller-seat:high", "1201", "gleaner-left"], {
+    const resumed = await runAkRole(["resume", "--model", "test/caller-seat:high", runId], {
       home,
       packageRoot,
       cwd: project,

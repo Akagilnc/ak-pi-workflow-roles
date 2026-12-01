@@ -86,11 +86,11 @@ export type RoleRunRecord = {
   readonly phase?: CoderPhase | FixerPhase;
 };
 
-/** Resume request for one located leg: the public address (ticket + seat) or an internal re-summons. */
+/** Resume request for one located leg: a caller-specified id or an internal re-summons. */
 export type PublicResumeRequest = {
   readonly runId: string;
   /**
-   * When already known (public ticket address / gate pass / same-ticket locator),
+   * When already known (public resume / gate pass / same-ticket locator),
    * load this directory instead of re-resolving runId across every book (#1195).
    */
   readonly runDirectory?: string;
@@ -881,7 +881,7 @@ async function runHasFormedSessionPrincipal(runDirectory: string): Promise<boole
  * parent run path (officer / gate seats, #747 / #987), narrowed to a supplied
  * typed ticket for same-ticket gate re-summons. runId is UUIDv7 — lexicographic
  * max is latest among runs that formed a session principal. No parallel index;
- * callers address a leg explicitly with `ak-role resume <ticket> <seat>`.
+ * callers address a leg explicitly with `ak-role resume <runId>`.
  * Only a truly missing book directory means no history; damage/permission errors propagate.
  */
 export async function findLatestRunIdForSeatTicket(input: {
@@ -961,7 +961,6 @@ type LoadedAdmittedRequestFields = {
   readonly caseRunsPath?: string;
   readonly caseIdentity?: DoctorCaseIdentity;
   readonly auditedReceipt?: string;
-  readonly auditedRound?: string;
   /** Notary — admitted source-run locator restored on resume (#633). */
   readonly sourceRunPath?: string;
   readonly sourceRun?: NotarySourceRunLocator;
@@ -1037,7 +1036,6 @@ export async function readResumablePublicRole(
   let caseIdentity: DoctorCaseIdentity | undefined;
   let sourceRunPath: string | undefined;
   let auditedReceipt: string | undefined;
-  let auditedRound: string | undefined;
   let sourceRun: NotarySourceRunLocator | undefined;
   let auditorSubject: unknown;
   try {
@@ -1116,7 +1114,6 @@ export async function readResumablePublicRole(
       sourceRunPath = admittedSourceRunPath(record);
       if (run.role === "auditor") auditorSubject = record.auditorSubject;
       if (typeof record.auditedReceipt === "string") auditedReceipt = record.auditedReceipt;
-      if (typeof record.for === "string") auditedRound = record.for;
       if (
         isRecord(record.sourceRun)
       ) {
@@ -1255,7 +1252,6 @@ export async function readResumablePublicRole(
       ...(caseIdentity === undefined ? {} : { caseIdentity }),
       ...(sourceRunPath === undefined ? {} : { sourceRunPath }),
       ...(auditedReceipt && { auditedReceipt }),
-      ...(auditedRound && { auditedRound }),
       ...(sourceRun === undefined ? {} : { sourceRun }),
       ...(model === undefined ? {} : { model }),
     },
@@ -1283,7 +1279,6 @@ function resumedBaseAdmitted(loaded: {
     principal: loaded.principal,
     ...(loaded.admittedFields.model === undefined ? {} : { model: loaded.admittedFields.model }),
     ...(loaded.admittedFields.auditedReceipt && { auditedReceipt: loaded.admittedFields.auditedReceipt }),
-    ...(loaded.admittedFields.auditedRound && { auditedRound: loaded.admittedFields.auditedRound }),
     ...restoredTicketFields(loaded.admittedFields),
   };
 }

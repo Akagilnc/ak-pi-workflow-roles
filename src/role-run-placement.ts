@@ -51,9 +51,8 @@ export function subjectDirectoryOfRun(runDirectory: string): string | undefined 
   return undefined;
 }
 
-/** The ticket a leg is filed under: its `<ticket>/runs/` directory. Unbound and flat legs have none. */
-export function filedTicketNumber(runDirectory: string): number | undefined {
-  const subjectDirectory = subjectDirectoryOfRun(runDirectory);
+/** Unbound and flat legs have no ticket. */
+export function ticketNumberOfSubjectDirectory(subjectDirectory: string | undefined): number | undefined {
   return subjectDirectory === undefined ? undefined : parseTicketNumber(basename(subjectDirectory));
 }
 

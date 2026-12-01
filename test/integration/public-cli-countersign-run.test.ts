@@ -5,7 +5,7 @@ import { payloadStatusSequence, objectPayloads } from "../helpers/terminal-paylo
  * #1111: court admission leaves diary refresh to the caller; countersign
  * asserts its own ticketNumber, never matching summons prose against book records.
  * Public re-summons mint a new run under the typed ticket (#505 / #987).
- * Gate handoff resumes by parent run path. Explicit ak-role resume takes ticket + seat (#1201).
+ * Gate handoff resumes by parent run path. Explicit ak-role resume takes the leg's id.
  * #1092: no code-side 起居录 path delivery.
  */
 import assert from "node:assert/strict";
@@ -313,7 +313,7 @@ test("ak-role resume continues countersign on the exact session", async () => {
     const { io: resumeIo, stdout } = captureIo();
     let resumeArgs: string[] | undefined;
     let resumeStdin: string | undefined;
-    const resumed = await runAkRole(["resume", "--model", "test/caller-seat:high", "582", "countersign", "再裁一次"], {
+    const resumed = await runAkRole(["resume", "--model", "test/caller-seat:high", runId, "再裁一次"], {
       home,
       packageRoot,
       cwd: project,
@@ -390,7 +390,7 @@ test("ak-role resume with message after sealed countersign dispatches a new cour
     let resumeArgs: string[] | undefined;
     let resumeStdin: string | undefined;
     const { io: resumeIo, stdout } = captureIo();
-    const resumed = await runAkRole(["resume", "--model", "test/caller-seat:high", "582", "countersign", "再裁一次"], {
+    const resumed = await runAkRole(["resume", "--model", "test/caller-seat:high", runId, "再裁一次"], {
       home,
       packageRoot,
       cwd: project,
@@ -461,7 +461,7 @@ test("countersign resume timeout is not masked by a prior-attempt residual", asy
     assert.equal(first.terminal?.roleOutcome.kind, "no_receipt");
 
     const { io: resumeIo, stdout } = captureIo();
-    const resumed = await runAkRole(["resume", "--model", "test/caller-seat:high", "582", "countersign", "再试"], {
+    const resumed = await runAkRole(["resume", "--model", "test/caller-seat:high", runId, "再试"], {
       home,
       packageRoot,
       cwd: project,
@@ -643,7 +643,7 @@ test("#843 same-attempt correctable-rejection residual does not outrank later se
     // Caller words are pass-through; they never mint an audit court (#1032 修订票).
     let sawCourtAttemptId = false;
     const { cap, done } = runScripted(
-      ["resume", ...seatModel, "582", "countersign", "再裁"],
+      ["resume", ...seatModel, runId, "再裁"],
       async (args, options) => {
         const courtAttemptId = options.env.AK_ROLE_COURT_ATTEMPT;
         if (typeof courtAttemptId === "string" && courtAttemptId.length > 0) {
@@ -776,7 +776,7 @@ test("#843 same-attempt correctable-rejection residual does not outrank later se
         fix: { summary: caseSpec.summary },
       };
       const caseRun = runScripted(
-        ["resume", ...seatModel, "582", "countersign"],
+        ["resume", ...seatModel, runId],
         async (args, options) => {
           await appendResidualBounceTurn({
             sessionFile: args[args.indexOf("--session") + 1]!,
@@ -1204,18 +1204,14 @@ test("public countersign path: typed ticket mints a new run; explicit resume con
     assert.equal(seen.length, 3);
     assert.equal(seen[2]!.kind, "resume");
     assert.equal(seen[2]!.runId, "01a0sign00-0000-7000-8000-00000000s001");
-    // #1200: 给事中 called by the caller audits no leg — its rows name no round.
-    // Each 符宝郎 row names the 给事中 round the gate summoned it for: the
-    // resumed 给事中 seals round 3, the same 符宝郎 leg is summoned again and
-    // names round 3, and its first row still names round 1.
     const rows = readTicketProgressLines(join(second.admitted!.runDirectory, "../.."));
-    assert.deepEqual(rows.map((line) => [line.seat, line.round, line.for]), [
-      ["countersign", "1", undefined],
-      ["notary", "1", "countersign#1"],
-      ["countersign", "2", undefined],
-      ["notary", "2", "countersign#2"],
-      ["countersign", "3", undefined],
-      ["notary", "3", "countersign#3"],
+    assert.deepEqual(rows.map((line) => [line.seat, line.round]), [
+      ["countersign", "1"],
+      ["notary", "1"],
+      ["countersign", "2"],
+      ["notary", "2"],
+      ["countersign", "3"],
+      ["notary", "3"],
     ]);
     assert.equal(dirname(rows[5]!.receipt), dirname(rows[1]!.receipt));
   });

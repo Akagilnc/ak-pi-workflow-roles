@@ -42,7 +42,7 @@ import {
 } from "../../src/public-cli/run-lifecycle.ts";
 import { packageRoot } from "../helpers/pi-test-harness.ts";
 import { withTempRoot } from "../helpers/environment-fixtures.ts";
-import { captureIo, seedGitProject } from "../helpers/failure-settlement-kit.ts";
+import { captureIo, seedGitProject, solePrintedRunId } from "../helpers/failure-settlement-kit.ts";
 import { configurePassingReviewSeats, withPassingReviewHost } from "../helpers/passing-review-host.ts";
 
 const roleTurnHostFromLegacyPiRunner = (options: Parameters<typeof rawLegacyPiRunner>[0]) =>
@@ -87,7 +87,7 @@ test("block1: terminal without accepted is now resumable", async()=>{
     assert.equal(loaded.run.runId,runId);
     let dispatched=false;let seenSessionFile="";
     const {io:io2}=captureIo();
-    const resumed=await runAkRole(["resume", "--model", "test/caller-seat:high","416","judge"],{packageRoot,home,cwd:project,credentials:{"openai-codex":true,xai:true},io:io2,
+    const resumed=await runAkRole(["resume", "--model", "test/caller-seat:high",runId],{packageRoot,home,cwd:project,credentials:{"openai-codex":true,xai:true},io:io2,
       roleTurnHost: roleTurnHostFromLegacyPiRunner({
         packageRoot,
         principalAuthority: piDurablePrincipalAuthority,
@@ -121,7 +121,7 @@ test("S5: terminal with accepted receipt stays loadable; bare sealed resume reac
     assert.equal(loaded.run.runId,runId);
     let calls=0;
     const {io:io2}=captureIo();
-    const resumed=await runAkRole(["resume", "--model", "test/caller-seat:high","1171","judge"],{packageRoot,home,cwd:project,credentials:{"openai-codex":true,xai:true},io:io2,
+    const resumed=await runAkRole(["resume", "--model", "test/caller-seat:high",runId],{packageRoot,home,cwd:project,credentials:{"openai-codex":true,xai:true},io:io2,
       roleTurnHost: roleTurnHostFromLegacyPiRunner({
         packageRoot,
         principalAuthority: piDurablePrincipalAuthority,
@@ -139,7 +139,7 @@ test("S5: host-reported provider failure stays loadable for bare resume", async(
   await withTempHome(async(home)=>{
     const project=join(home,"proj");await mkdir(project,{recursive:true});seedGitProject(project);
     const runId="416-resumable-state-001";
-    const {io}=captureIo();
+    const {io,stdout}=captureIo();
     const first=await runAkRole(["judge", "--model", "test/caller-seat:high","--project",project,"429"],{packageRoot,home,cwd:project,credentials:{"openai-codex":true,xai:true},createRunId:()=>runId,boundTicketNumber:416,io,
       roleTurnHost: roleTurnHostFromLegacyPiRunner({
         packageRoot,
@@ -148,13 +148,13 @@ test("S5: host-reported provider failure stays loadable for bare resume", async(
         await writeFile(join(sd,"session.jsonl"),JSON.stringify({type:"message",message:{role:"assistant",stopReason:"error",errorMessage:"upstream declined",provider:"openai-codex",model:"probe",api:"openai-responses"}})+"\n","utf8");
         return{code:1,stderr:"fail\n",timedOut:false,args:[...args],knownFailure:{cause:"provider",identity:{name:"ProviderError",code:429},diagnostic:"HTTP 429"}};},
       })});
-    // After per-call auto retries, final terminal will have autoResumeCount 2 but still be loadable
     assert.equal(first.exitCode,1);
-    const loaded=await loadResumablePublicRole(home, runId, piDurablePrincipalAuthority);
-    assert.equal(loaded.run.runId,runId);
+    const printed = solePrintedRunId(stdout);
+    assert.equal(printed,runId);
+    assert.equal(first.terminal?.runId,printed);
     let calls=0;
     const {io:io2}=captureIo();
-    const resumed=await runAkRole(["resume", "--model", "test/caller-seat:high","416","judge"],{packageRoot,home,cwd:project,credentials:{"openai-codex":true,xai:true},io:io2,
+    const resumed=await runAkRole(["resume", "--model", "test/caller-seat:high",printed],{packageRoot,home,cwd:project,credentials:{"openai-codex":true,xai:true},io:io2,
       roleTurnHost: roleTurnHostFromLegacyPiRunner({
         packageRoot,
         principalAuthority: piDurablePrincipalAuthority,
@@ -183,7 +183,7 @@ test("block1: #1091 missing session file still loads; resume attempts host", asy
     const loaded=await loadResumablePublicRole(home, runId, piDurablePrincipalAuthority);
     assert.equal(loaded.admitted.runId,runId);
     const {io:io2}=captureIo();let dispatched=false;
-    const res=await runAkRole(["resume", "--model", "test/caller-seat:high","416","judge"],{packageRoot,home,cwd:project,io:io2,roleTurnHost: roleTurnHostFromLegacyPiRunner({
+    const res=await runAkRole(["resume", "--model", "test/caller-seat:high",runId],{packageRoot,home,cwd:project,io:io2,roleTurnHost: roleTurnHostFromLegacyPiRunner({
                                                                                       packageRoot,
                                                                                       principalAuthority: piDurablePrincipalAuthority,
                                                                                       piRunner: async(a)=>{
@@ -206,27 +206,6 @@ test("block1: #1091 missing session file still loads; resume attempts host", asy
     );
     assert.equal(recorded.details?.exitCode,1);
     await assert.rejects(readFile(sessionFile),{code:"ENOENT"});
-  });
-});
-
-test("block2: auto retry up to 2 per single call, observation on terminal", async()=>{
-  await withTempHome(async(home)=>{
-    const project=join(home,"proj");await mkdir(project,{recursive:true});seedGitProject(project);
-    const runId="416-auto-limit-001";let calls=0;
-    const {io}=captureIo();
-    const result=await runAkRole(["judge", "--model", "test/caller-seat:high","--project",project,"auto"],{packageRoot,home,cwd:project,credentials:{"openai-codex":true,xai:true},createRunId:()=>runId,io,
-      roleTurnHost: roleTurnHostFromLegacyPiRunner({
-        packageRoot,
-        principalAuthority: piDurablePrincipalAuthority,
-        piRunner: async(args)=>{calls+=1;const sd=args[args.indexOf("--session-dir")+1]!;await mkdir(sd,{recursive:true});
-        const sf=args[args.indexOf("--session")+1]!;await writeFile(sf,JSON.stringify({type:"message",message:{role:"user",content:[{type:"text",text:"go"}]}})+"\n","utf8");
-        return{code:1,stderr:`fail ${calls}\n`,timedOut:false,args:[...args]};},
-      })});
-    assert.equal(calls,3);
-    assert.equal(result.exitCode,1);
-    assert.equal(result.terminal?.autoResumeCount,2);
-    const state=await readRoleRunState(join(home,".ak-roles","books",resolveBookKeyFromGit(project),"unbound","runs",`${runId}@judge`), piDurablePrincipalAuthority);
-    assert.equal(state?.state,"terminal");
   });
 });
 
@@ -309,18 +288,25 @@ test("block2: count is call-local, manual resume exact once", async()=>{
   await withTempHome(async(home)=>{
     const project=join(home,"proj");await mkdir(project,{recursive:true});seedGitProject(project);
     const runId="416-call-local-manual-001";let calls=0;
-    const {io}=captureIo();
-    const first=await runAkRole(["judge", "--model", "test/caller-seat:high","--project",project,"fail"],{packageRoot,home,cwd:project,credentials:{"openai-codex":true,xai:true},createRunId:()=>runId,boundTicketNumber:416,io,
+    const {io,stdout}=captureIo();
+    let lastTurnStart = 0;
+    const first=await runAkRole(["judge", "--model", "test/caller-seat:high","--project",project,"fail"],{packageRoot,home,cwd:project,credentials:{"openai-codex":true,xai:true},createRunId:()=>runId,io,
       roleTurnHost: roleTurnHostFromLegacyPiRunner({
         packageRoot,
         principalAuthority: piDurablePrincipalAuthority,
-        piRunner: async(args)=>{calls+=1;const sd=args[args.indexOf("--session-dir")+1]!;await mkdir(sd,{recursive:true});
+        piRunner: async(args)=>{calls+=1;lastTurnStart=stdout.length;const sd=args[args.indexOf("--session-dir")+1]!;await mkdir(sd,{recursive:true});
         const sf=args[args.indexOf("--session")+1]!;await writeFile(sf,JSON.stringify({type:"message",message:{role:"user",content:[{type:"text",text:"go"}]}})+"\n","utf8");return{code:1,stderr:"fail\n",timedOut:false,args:[...args]};},
       })});
     assert.equal(calls,3);assert.equal(first.terminal?.autoResumeCount,2);
+    assert.equal(first.exitCode,1);
+    const state=await readRoleRunState(join(home,".ak-roles","books",resolveBookKeyFromGit(project),"unbound","runs",`${runId}@judge`), piDurablePrincipalAuthority);
+    assert.equal(state?.state,"terminal");
     let manualCalls=0;
     const {io:io2}=captureIo();
-    const manual=await runAkRole(["resume", "--model", "test/caller-seat:high","416","judge"],{packageRoot,home,cwd:project,credentials:{"openai-codex":true,xai:true},io:io2,
+    const printed = solePrintedRunId(stdout.slice(lastTurnStart));
+    assert.equal(solePrintedRunId(stdout), printed);
+    assert.equal(printed, runId);
+    const manual=await runAkRole(["resume", "--model", "test/caller-seat:high",printed],{packageRoot,home,cwd:project,credentials:{"openai-codex":true,xai:true},io:io2,
       roleTurnHost: roleTurnHostFromLegacyPiRunner({
         packageRoot,
         principalAuthority: piDurablePrincipalAuthority,

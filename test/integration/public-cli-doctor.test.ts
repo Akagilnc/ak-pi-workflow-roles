@@ -43,7 +43,7 @@ import {
   seedDoctorIssueRuns,
 } from "../helpers/doctor-fixtures.ts";
 import { withTempHome } from "../helpers/environment-fixtures.ts";
-import { captureIo, seedGitProject } from "../helpers/failure-settlement-kit.ts";
+import { captureIo, printedRunIds, seedGitProject } from "../helpers/failure-settlement-kit.ts";
 import { sealAcceptedSubmission } from "../helpers/submission-ledger-fixture.ts";
 import { readRecordedSubmissionRows } from "../../src/submission-ledger.ts";
 import { runIdFromRunDirectory } from "../../src/run-terminal-artifacts.ts";
@@ -462,6 +462,7 @@ test("Doctor finishes each submission before Auditor review, then resumes only o
       packageRoot, home, io: captureIo().io,
     });
     const runId = "run-doctor-review-loop";
+    const { io, stdout } = captureIo();
     const replies = ["continue", "converged"] as const;
     let reviewCalls = 0;
     let doctorCalls = 0;
@@ -475,7 +476,7 @@ test("Doctor finishes each submission before Auditor review, then resumes only o
     const result = await runAkRole(
       ["doctor", "--model", "test/caller-seat:high", "--issue", "42", "--project", project, "review"],
       {
-        packageRoot, home, cwd: project, createRunId: () => runId, io: captureIo().io,
+        packageRoot, home, cwd: project, createRunId: () => runId, io,
         roleTurnHost: createMinimalHost(async (request) => {
           if (request.activation.role === "auditor") {
             const { rows } = await readRecordedSubmissionRows(project, runId, home);
@@ -507,6 +508,7 @@ test("Doctor finishes each submission before Auditor review, then resumes only o
     assert.equal(result.terminal?.roleOutcome.kind, "accepted");
     assert.equal(doctorCalls, 2);
     assert.equal(reviewCalls, 2);
+    assert.deepEqual(printedRunIds(stdout).filter(id => id === runId), [runId]);
     assert.equal(objectPayloads(result.terminal!.roleOutcome).at(-1)?.reason, "doctor report 2");
     assert.equal((reportedReceipts(result.terminal!).at(-1) as { reason?: unknown }).reason, "doctor report 2");
   });
@@ -561,7 +563,7 @@ test("Doctor Auditor escalation resumes the officer and settles without Doctor r
     assert.equal(first.terminal?.ticket, 43);
     assert.ok(auditorRunId);
     const resumed = await runAkRole(
-      ["resume", "--model", "test/caller-seat:high", "43", "auditor", "Owner answer"],
+      ["resume", "--model", "test/caller-seat:high", auditorRunId!, "Owner answer"],
       { packageRoot, home, cwd: project, io: captureIo().io, roleTurnHost: host },
     );
     assert.equal(resumed.exitCode, 0);

@@ -30,6 +30,16 @@ export function captureIo() {
   };
 }
 
+export function printedRunIds(stdout: readonly string[]): string[] {
+  return stdout.join("").split("\n").filter(row => row.startsWith("run\t")).map(row => JSON.parse(row.slice(4)));
+}
+
+export function solePrintedRunId(stdout: readonly string[]): string {
+  const ids = printedRunIds(stdout);
+  assert.equal(ids.length, 1, `expected one final run row, got ${JSON.stringify(ids)}`);
+  return ids[0]!;
+}
+
 export function seedGitProject(root: string): void {
   seedGitRepository(root);
   execFileSync("git", ["config", "user.email", "fail@test.local"], { cwd: root });
@@ -91,9 +101,9 @@ export async function assertPublicFailureSettlement(input: {
     throw new Error("expected failure role outcome");
   }
   assert.equal(terminal.roleOutcome.cause, input.expectedCause);
-  // #1201: a failure files nothing — no round, no receipt — and carries no run id.
+  // Failure names the leg without claiming a sealed receipt.
   assert.equal(terminal.receipts, undefined);
-  assert.equal(Object.hasOwn(terminal, "runId"), false);
+  assert.equal(typeof terminal.runId, "string");
   if (input.diagnosticEquals !== undefined) {
     assert.equal(terminal.roleOutcome.diagnostic, input.diagnosticEquals);
   }

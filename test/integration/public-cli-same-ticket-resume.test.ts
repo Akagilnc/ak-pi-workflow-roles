@@ -406,7 +406,7 @@ test("#637 public notary tracer: open court resume and later bare submissions ke
   const openCourtAttemptId = seen[2]!.courtAttemptId!;
 
   // 5) Bare manual resume continues the still-open no-seal court — not prior seal.
-  const resumed = await runAkRole(["resume", "637", "notary"], {
+  const resumed = await runAkRole(["resume", firstRunId], {
     home,
     packageRoot,
     cwd: project,
@@ -445,14 +445,14 @@ test("#637 public notary tracer: open court resume and later bare submissions ke
   // is a history fault, not evidence against this submission.
   const lost = join(firstRunDirectory, "receipts/1.json");
   await rm(lost);
-  const quiet = await runAkRole(["resume", "637", "notary"], { home, packageRoot, cwd: project, credentials, io, roleTurnHost: host });
+  const quiet = await runAkRole(["resume", firstRunId], { home, packageRoot, cwd: project, credentials, io, roleTurnHost: host });
   assert.equal(quiet.exitCode, 0);
   // This court received nothing: the leg's history is shown, the prior court's verdict is not this answer.
   assert.equal(quiet.terminal?.roleOutcome.kind, "no_receipt");
   assert.deepEqual(quiet.terminal?.submissions, [secondCourtSeal]);
   assert.deepEqual(quiet.terminal?.receiptErrors?.map(e => [e.receipt, e.identity?.code]), [[lost, "ENOENT"]]);
   const turnsBeforeBare = turn;
-  const bareAfterSeal = await runAkRole(["resume", "637", "notary"], {
+  const bareAfterSeal = await runAkRole(["resume", firstRunId], {
     home,
     packageRoot,
     cwd: project,
@@ -470,7 +470,7 @@ test("#637 public notary tracer: open court resume and later bare submissions ke
     bareAfterSeal.terminal?.roleOutcome.kind === "accepted" && bareAfterSeal.terminal.roleOutcome.payloads, [third]);
   assert.deepEqual(bareAfterSeal.terminal?.submissions, [secondCourtSeal, third]);
   assert.deepEqual(bareAfterSeal.terminal?.receiptErrors?.map(e => [e.receipt, e.identity?.code]), [[lost, "ENOENT"]]);
-  const missingCurrent = await runAkRole(["resume", "637", "notary"], { home, packageRoot, cwd: project, credentials, io, roleTurnHost: host });
+  const missingCurrent = await runAkRole(["resume", firstRunId], { home, packageRoot, cwd: project, credentials, io, roleTurnHost: host });
   assert.equal(missingCurrent.exitCode, 1);
   assert.equal(missingCurrent.terminal?.roleOutcome.kind, "failure");
   assert.deepEqual(missingCurrent.terminal?.submissions, bareAfterSeal.terminal?.submissions);
@@ -665,7 +665,7 @@ test("#637/#987 public inspector: resume continues open-court settlement without
 
     // 4) Resume with a caller message continues the still-open no-seal court
     // and this turn seals it.
-    const resumed = await runAkRole(["resume", "637", "inspector", "caller-resume-message"], {
+    const resumed = await runAkRole(["resume", runId, "caller-resume-message"], {
       home,
       packageRoot,
       cwd: project,
@@ -1381,7 +1381,7 @@ test("#840 bounce class 1/2: page write failure after a real bare `ak-role resum
     // Bare resume seals the open court through the real public entry —
     // dispatchPostAdmissionTurn runs with courtAttemptId set, so
     // clearCurrentCourt genuinely executes after settlement.
-    const resumed = await runAkRole(["resume", "637", "notary"], {
+    const resumed = await runAkRole(["resume", opened.terminal!.runId!], {
       home,
       packageRoot,
       cwd: project,

@@ -580,7 +580,7 @@ test.each([1, 2])("#969 non-pi 给事中上呈 restores the parent with missing 
     const lostChild = result.terminal.receipts![0]!.receipt;
     const lostParent = join(parentDirectory, `receipts/${missing}.json`);
     await Promise.all([rm(lostChild), rm(lostParent)]);
-    const resumed = await runAkRole(["resume", "924", result.terminal.roleOutcome.role], {
+    const resumed = await runAkRole(["resume", result.terminal.runId!], {
       home, packageRoot, cwd: project, io: captureIo().io,
       roleTurnHost: host, hostAdapters: [adapter("pi", host)],
     });
@@ -598,21 +598,18 @@ test.each([1, 2])("#969 non-pi 给事中上呈 restores the parent with missing 
     assert.deepEqual(resumed.terminal.roleOutcome.payloads, [{ status: "converged", ticketNumber: 924, draft: 2 }]);
     assert.deepEqual(resumed.terminal.submissions, resumed.terminal.roleOutcome.payloads);
     assert.deepEqual(reportedReceipts(resumed.terminal), resumed.terminal.roleOutcome.payloads);
-    // #1200: each gate officer's row names the round it was summoned for. The
-    // ruling resumed 给事中 directly, so its third row keeps that round; 符宝郎
-    // names the 给事中 round the gate handed it.
     assert.deepEqual(
       readTicketProgressLines(join(home, ".ak-roles", "books", "project", "924"))
-        .map((line) => [line.seat, line.round, line.for]),
+        .map((line) => [line.seat, line.round]),
       [
-        ["diarist", "1", undefined],
-        ["secretariat", "1", undefined],
-        ["countersign", "1", "secretariat#1"],
-        ["notary", "1", "countersign#1"],
-        ["secretariat", "2", undefined],
-        ["countersign", "2", "secretariat#2"],
-        ["countersign", "3", "secretariat#2"],
-        ["notary", "2", "countersign#3"],
+        ["diarist", "1"],
+        ["secretariat", "1"],
+        ["countersign", "1"],
+        ["notary", "1"],
+        ["secretariat", "2"],
+        ["countersign", "2"],
+        ["countersign", "3"],
+        ["notary", "2"],
       ],
     );
   });
