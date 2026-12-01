@@ -881,12 +881,8 @@ export async function runPublicInstructionSeat(
         home: env.home,
       });
     } catch (error) {
-      if (auditorSubject) {
-        presentStructuralRejection(new CliUsageError(errorText(error)), io);
-        return { exitCode: 2 };
-      }
       if (error instanceof NotarySourceRunError) {
-        presentStructuralRejection(new CliUsageError(error.message, { cause: error }), io);
+        presentStructuralRejection(error, io);
         return { exitCode: 2 };
       }
       throw error;

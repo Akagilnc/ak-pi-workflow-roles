@@ -9,7 +9,7 @@ import {
   type HostContext, type HostToolResult, type RoleHost,
 } from "./host-contracts.ts";
 import { runIdFromRunDirectory } from "./run-terminal-artifacts.ts";
-import { readSitianRecords, resolveSitianRecordPathInLedger, sitianReport } from "./sitian-facade.ts";
+import { formatSitianMalformedDiagnostic, readSitianRecords, resolveSitianRecordPathInLedger, sitianReport } from "./sitian-facade.ts";
 import { PROGRESS_RECORD_KIND } from "./run-dossier-files.ts";
 import { findRunDirectoryById } from "./public-cli/run-lifecycle.ts";
 import type { TerminalRoleName } from "./public-cli/terminal.ts";
@@ -79,7 +79,7 @@ export async function readRecordedSubmissionRows(
   } catch (cause) {
     discoveryFault = { diagnostic: `${join(sessionDir, "receipts")}: ${errorText(cause)}`, cause };
   }
-  const reasons = journal?.diagnostics.map(d => `line ${d.line}: ${d.error}`).join("; ");
+  const reasons = journal?.diagnostics.map(formatSitianMalformedDiagnostic).join("; ");
   const malformed = reasons ? { diagnostic: `${recordFile}: ${reasons}`, cause: reasons } : undefined;
   const gap = journal?.lastGap ?? 0;
   let latestIndex = -1;

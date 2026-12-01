@@ -8,7 +8,7 @@ import {
 } from "./host-descriptions.ts";
 import { runDirectoryFromSessionDirectory } from "./role-run-placement.ts";
 import { RUN_STATE_FILE } from "./run-dossier.ts";
-import { readSitianRecords, reportRunRecord } from "./sitian-facade.ts";
+import { formatSitianMalformedDiagnostic, readSitianRecords, reportRunRecord } from "./sitian-facade.ts";
 import { isRecord } from "./unknown-value.ts";
 import type { SessionIdentityAuthority } from "./prepared-role-turn.ts";
 
@@ -39,7 +39,7 @@ export function createSessionIdentityAuthority(
       // after syntax damage (#1161 C3).
       if (diagnostics.length > 0) {
         throw new Error(
-          `${RUN_STATE_FILE} has ${diagnostics.length} malformed row(s); refusing stale session binding: ${runDirectory}`,
+          `${RUN_STATE_FILE} has ${diagnostics.length} malformed row(s) (${formatSitianMalformedDiagnostic(diagnostics[0]!)}); refusing stale session binding: ${runDirectory}`,
         );
       }
       let bound: string | undefined;

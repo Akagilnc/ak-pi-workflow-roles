@@ -36,7 +36,7 @@ import { pageFromRows, readStateControlRowsSync } from "./run-dossier.ts";
 import { PROGRESS_RECORD_KIND } from "./run-dossier-files.ts";
 import { runIdFromRunDirectory } from "./run-terminal-artifacts.ts";
 import { sitianReport } from "./sitian-facade.ts";
-import { parseSitianRecordText } from "./sitian-reader.ts";
+import { formatSitianMalformedDiagnostic, parseSitianRecordText } from "./sitian-reader.ts";
 import { errnoCode, isRecord } from "./unknown-value.ts";
 
 const CURRENT_FILENAME = "current.jsonl" as const;
@@ -69,8 +69,8 @@ export function readTicketProgressLines(ticketDirectory: string): TicketProgress
   const path = join(ticketDirectory, CURRENT_FILENAME);
   if (!existsSync(path)) return [];
   const { records, diagnostics } = parseSitianRecordText(readFileSync(path, "utf8"));
-  for (const { line, error } of diagnostics) {
-    process.stderr.write(`[ticket-progress] ${path} has malformed row(s); keeps reachable rows and retains the diagnostic: line ${line}: ${error}\n`);
+  for (const diagnostic of diagnostics) {
+    process.stderr.write(`[ticket-progress] ${path} has malformed row(s); keeps reachable rows and retains the diagnostic: ${formatSitianMalformedDiagnostic(diagnostic)}\n`);
   }
   const lines: TicketProgressLine[] = [];
   for (const record of records) {

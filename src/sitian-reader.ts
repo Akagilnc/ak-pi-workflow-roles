@@ -16,6 +16,10 @@ import type {
 
 import { isRecord, errorText, isEnoent } from "./unknown-value.ts";
 
+export function formatSitianMalformedDiagnostic({ line, error }: SitianMalformedDiagnostic): string {
+  return `line ${line}: ${error}`;
+}
+
 /** One non-blank JSONL line through the sole Sitian decoder. Blank → undefined. */
 export type SitianLineDecode =
   | { readonly ok: true; readonly record: SitianRecord }
