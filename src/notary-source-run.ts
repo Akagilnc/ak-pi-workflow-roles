@@ -85,11 +85,13 @@ export async function resolveNotarySourceRunLocator(options: {
   const bookDirectory = activationBookDirectory(ledgerHome, bookKey);
   const bookRunsRoot = join(bookDirectory, "runs");
 
-  let candidate: string;
+  let candidate: string | undefined;
   const bare = parseRunLeaf(raw);
   if (bare !== undefined && !raw.includes("/") && !raw.includes("\\")) {
-    candidate = (await findRunDirectoryById(options.home, bare.runId, bookKey, bare.role))
-      ?? join(bookRunsRoot, raw);
+    candidate = await findRunDirectoryById(options.home, bare.runId, bookKey, bare.role);
+    if (candidate === undefined) {
+      throw new NotarySourceRunError(`--source-run not found in this book: ${raw}`);
+    }
   } else {
     candidate = isAbsolute(raw) ? raw : resolve(options.projectRoot, raw);
     const identity = parseRunLeaf(basename(candidate));
