@@ -7,35 +7,34 @@ Before invoking the engine, read `../engine-dispatch.md`, resolving that path
 relative to this note. This note only covers this engine's CLI technical
 parameters.
 
-## Entrypoint (verified 2026-08-28)
+## Entrypoint (verified 2026-12-07)
 
-The machine entrypoint is **`cursor-agent`**. Do NOT use the bare `agent`
-name on this host: PATH resolves `agent` to the Grok CLI (`~/.grok/bin/agent`
-→ grok 1.0.5, a different product billed to grok.com Build) — its flags
-differ and it fails labor invocations (`--force` unknown; billing 402 when
-the Grok Build balance is exhausted).
+The machine entrypoint is **`cursor-agent`** (grok 2.0.13 [unified] on this
+host; `cursor-agent`, `agent` and `grok` resolve to the same program).
 
 ## Invocation (local Cursor Agent CLI)
 
-Run from the role project root. Non-interactive print mode; `-f/--force`
-allows command execution headlessly; `-p` prints responses for scripts:
+Run from the role project root. `-p/--single` is the single-turn headless
+mode that prints the response and exits; `--always-approve` allows command
+execution headlessly:
 
 ```bash
-cursor-agent -p -f --output-format text "YOUR_LABOR_PROMPT"
+cursor-agent -p --always-approve --output-format plain --reasoning-effort high "YOUR_LABOR_PROMPT"
 ```
 
 When the dispatch order specifies a model, pass it verbatim via `--model`:
 
 ```bash
-cursor-agent -p -f --output-format text --model <MODEL_ID> "YOUR_LABOR_PROMPT"
+cursor-agent -p --always-approve --output-format plain --model <MODEL_ID> --reasoning-effort high "YOUR_LABOR_PROMPT"
 ```
 
-- Model ids come from `cursor-agent models`. Effort tiers may be encoded in
-  the id; see `cursor-agent --help` for supported model-specific forms.
+- Model ids come from `cursor-agent models`. A model id carries no effort
+  tier; effort is its own flag, `--reasoning-effort`.
 - This note does not pin a model id. Without one in the dispatch order, omit
   `--model` and let the CLI use its configured default.
-- Always `--output-format text`; never `stream-json` (the event stream goes back
-  into the seat's context as noise — see `claude-code.md`).
+- Always `--output-format plain`; never a `json` or streaming format (the
+  event stream goes back into the seat's context as noise — see
+  `claude-code.md`).
 
 Prefer `cursor-agent --help` on the host over any remembered flag set. Do not
 wrap this engine behind `ak-role` flags.
