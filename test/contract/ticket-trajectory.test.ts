@@ -440,7 +440,8 @@ test("JSONL completed malformed lines fail loudly; unfinished tail stays tolerab
     assert.equal((await readLedgerSessionJsonl(good)).length, 2);
 
     // Truncated unfinished tail (no record terminator after the broken fragment).
-    await writeFile(tail, `${row(1)}\n{"type":"session","id":`, "utf8");
+    const truncated = `${row(1)}\n{"type":"session","id":`;
+    await writeFile(tail, truncated, "utf8");
     const tailRows = await readLedgerSessionJsonl(tail);
     assert.equal(tailRows.length, 1);
 
@@ -458,11 +459,14 @@ test("JSONL completed malformed lines fail loudly; unfinished tail stays tolerab
       () => readLedgerSessionJsonl(completedFinal),
       hasJsonlFailure(completedFinal, 1, 0),
     );
-    await writeFile(completedFinal, `${row(1)}\nNOT-JSON\n`, "utf8");
+    await writeFile(completedFinal, `${truncated}\n`, "utf8");
     await assert.rejects(
       () => readLedgerSessionJsonl(completedFinal),
       hasJsonlFailure(completedFinal, 2, 1),
     );
+    // Without LF only a syntax error is a live tail, not a complete non-object.
+    await writeFile(tail, `${row(1)}\nnull`, "utf8");
+    await assert.rejects(() => readLedgerSessionJsonl(tail), hasJsonlFailure(tail, 2, 1));
 
     // End-to-end: middle corruption must not render as a quiet attempts-only page.
     const ledgerCopy = join(workspace, "ledger");

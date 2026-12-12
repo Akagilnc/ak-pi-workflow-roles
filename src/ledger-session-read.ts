@@ -2,6 +2,7 @@
  * Canonical ledger session JSONL read primitives (shared owner).
  * Consumers (ticket-trajectory, analyst, …) must import here — no second parse kernel.
  */
+import { createReadStream } from "node:fs";
 import { readFile } from "node:fs/promises";
 
 import { isRecord } from "./unknown-value.ts";
@@ -65,29 +66,23 @@ export type LedgerSessionLine = {
 export async function readLedgerSessionJsonlLines(
   path: string,
 ): Promise<LedgerSessionLine[]> {
-  const text = await readFile(path, "utf8");
-  // split keeps a trailing empty segment iff text ends with "\n", so
-  // index < lines.length - 1 means this segment was terminated.
-  const lines = text.split("\n");
   const out: LedgerSessionLine[] = [];
-  for (let index = 0; index < lines.length; index += 1) {
-    const raw = lines[index]!;
-    if (!raw.trim()) continue;
-    const lineNumber = index + 1;
+  let lineNumber = 0;
+  function readLine(raw: string, terminated: boolean): void {
+    lineNumber += 1;
+    if (!raw.trim()) return;
     let row: unknown;
     try {
       row = JSON.parse(raw);
     } catch (error) {
       if (!(error instanceof SyntaxError)) throw error;
-      const completedByTerminator = index < lines.length - 1;
-      // unfinished fragment at EOF — not a line at all
-      if (!completedByTerminator) break;
+      if (!terminated) return;
       out.push({
         line: lineNumber,
         raw,
         error: `malformed JSONL record in ${path} at line ${lineNumber}: ${error.message}`,
       });
-      continue;
+      return;
     }
     // Syntactically complete line: must be a session object. Silent omission
     // would under-count ledger evidence (failure honesty).
@@ -98,10 +93,20 @@ export async function readLedgerSessionJsonlLines(
         raw,
         error: `complete non-object JSONL record in ${path} at line ${lineNumber}: expected object, got ${kind}`,
       });
-      continue;
+      return;
     }
     out.push({ line: lineNumber, raw, row });
   }
+
+  // Split only on LF: CR belongs to raw, and EOF is not a terminator.
+  let pending = "";
+  for await (const chunk of createReadStream(path, "utf8")) {
+    const lines: string[] = chunk.split("\n");
+    lines[0] = pending + lines[0]!;
+    pending = lines.pop()!;
+    for (const raw of lines) readLine(raw, true);
+  }
+  readLine(pending, false);
   return out;
 }
 
