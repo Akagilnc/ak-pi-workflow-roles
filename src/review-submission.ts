@@ -408,7 +408,7 @@ export const auditorSubmissionSchema = withTerminatingOutputDeclarations(
             judgeSaid: Type.Union([Type.String(), Type.Null()], { description: "判词对这一入口快慢说的那句原文（照抄）；没说填 null" }),
             compared: Type.Union(
               [Type.Literal("HEAD 比票起点慢或读得多"), Type.Literal("HEAD 不比票起点慢、不多读"), Type.Literal("无从比：票起点无此入口，或这一端跑失败")],
-              { description: "只认 atBase 与 atHead 并排的数字：用时或读次数任一变大就是第一种；一次性成本、CI 另算、不阻断都不是理由。第三种给两类行：票起点上不存在的入口（atBase 写「票起点无此入口」），或任一端跑失败（把失败输出原样写进那一端）；跑失败的行，判词署了、或封驳没把它列入送修，不得 converged" },
+              { description: "只认 atBase 与 atHead 并排的数字：用时或读次数任一变大就是第一种，用时只多出百分之几秒以内的不算（陛下：「0.01秒的东西不需要」）；一次性成本、CI 另算、不阻断都不是理由。第三种给两类行：票起点上不存在的入口（atBase 写「票起点无此入口」），或任一端跑失败（把失败输出原样写进那一端）；跑失败的行，判词署了、或封驳没把它列入送修，不得 converged" },
             ),
           },
           { additionalProperties: true },
