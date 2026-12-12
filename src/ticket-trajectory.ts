@@ -374,7 +374,7 @@ async function parseRunDirectory(
   const axisLegFiles = await listAxisLegSessionFiles(sessionDir);
   const rows: SessionRow[] = [];
   for (const file of sessionFiles) {
-    rows.push(...(await readLedgerSessionJsonl(file)));
+    for (const row of await readLedgerSessionJsonl(file)) rows.push(row);
   }
 
   // Prefer explicit session header timestamp as start; else first record.
