@@ -8,6 +8,7 @@ import { readPageSync } from "../../src/run-dossier.ts";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import {
+  appendFile,
   mkdir,
   readFile,
   writeFile,
@@ -251,7 +252,8 @@ async function writeDialogueSessionFixture(path: string): Promise<{
   readonly lastLine: number;
 }> {
   const plainOwnerId = "msg-plain-owner";
-  const plainOwnerText = "陛下的普通发言";
+  // Span two 64 KiB reads so a UTF-8 character straddles a chunk boundary.
+  const plainOwnerText = "陛下的普通发言".repeat(6500);
   const ownerId = "msg-owner-1";
   const emptyEnqueueOwnerId = "msg-empty-enq-owner";
   const emptyEnqueueOwnerText =
@@ -302,7 +304,7 @@ async function writeDialogueSessionFixture(path: string): Promise<{
   // Fixed-prefix exclusion moved to a missing-origin queued_command; an untyped user line stays.
   const bareMachineText =
     "<task-notification>\n<task-id>bare-1</task-id>\n<summary>no-origin mat of suppressed enqueue</summary>\n</task-notification>";
-  const unparsableRaw = "{this is not json at all";
+  const unparsableRaw = "{this is not json at all\r";
   const rows = [
     // 1. ordinary owner message — must survive alongside later enqueue events
     JSON.stringify({
@@ -545,7 +547,8 @@ async function writeDialogueSessionFixture(path: string): Promise<{
         content: [{ type: "text", text: "首现正文" }],
       },
     }),
-    // 20. unparsable line (completed by terminator)
+    // 20. blank line followed by an unparsable line terminated by CRLF
+    "",
     unparsableRaw,
     // 21. repeated id with distinct source text remains in the submitted range
     JSON.stringify({
@@ -854,7 +857,7 @@ async function writeDialogueSessionFixture(path: string): Promise<{
     }),
   ];
   await mkdir(join(path, ".."), { recursive: true });
-  await writeFile(path, `${rows.join("\n")}\n`, "utf8");
+  await writeFile(path, rows.join("\n"), "utf8");
   // Line numbers are 1-based physical lines matching the file we just wrote.
   return {
     path,
@@ -1090,6 +1093,8 @@ test("ak-role diarist projects dialogue bounds and preserves unparsable source b
 
     // `ak-role dialogue` lists exactly what a full-range projection records,
     // so the diarist searches the same speaker lines its bounds will project.
+    // The projection kept a complete final row without LF. A later torn write adds no raw line.
+    await appendFile(fixture.path, '\n{"type":');
     const dialogueIo = captureIo();
     const listed = await runAkRole(["dialogue", fixture.path], { home, packageRoot, io: dialogueIo.io });
     assert.equal(listed.exitCode, 0, dialogueIo.stderr.join(""));
@@ -1342,11 +1347,16 @@ test("ak-role diarist partitions one multi-ticket submission by its submitted bo
       { type: "assistant", uuid: "shared", message: { role: "assistant", content: "shared reply" } },
       { type: "user", uuid: "owner-b", message: { role: "user", content: "second ticket" } },
       { type: "assistant", uuid: "runner-b", message: { role: "assistant", content: "second reply" } },
+      { type: "assistant", uuid: "shared", message: { role: "assistant", content: "replay" } },
     ].map((row) => JSON.stringify(row)).join("\n") + "\n");
     const secondTicket = 1837;
     const ticketSessions = [
-      { ticketNumber: TICKET, sessions: [{ path: source, ranges: [{ from: { line: 1 }, to: { line: 3 } }] }] },
+      { ticketNumber: TICKET, sessions: [{ path: source, ranges: [{ from: { line: 1 }, to: { id: "shared" } }] }] },
       { ticketNumber: secondTicket, sessions: [{ path: source, ranges: [{ from: { line: 3 }, to: { line: 5 } }] }] },
+    ];
+    const invalidSessions = [
+      { path: join(home, ".claude", "projects", "probe", "missing.jsonl"), ranges: [{ from: { line: 1 }, to: { line: 1 } }] },
+      { path: source, ranges: [{ from: { line: 3 }, to: { id: "absent" } }] },
     ];
     async function run(runId: string, reaskSecondTicket = false) {
       const { io, stdout } = captureIo();
@@ -1358,18 +1368,16 @@ test("ak-role diarist partitions one multi-ticket submission by its submitted bo
           roleTurnHost: roleTurnHostFromLegacyPiRunner({
             packageRoot, principalAuthority: immutablePrincipalAuthority,
             piRunner: diaristEnvelopeRunner((round: number, lastReask?: string) => {
-              if (reaskSecondTicket && round === 1) {
-                return {
-                  status: "completed", ticketNumber: TICKET,
-                  ticketSessions: [ticketSessions[0], {
-                    ticketNumber: secondTicket,
-                    sessions: [{ path: join(home, ".claude", "projects", "probe", "missing.jsonl"), ranges: [{ from: { line: 1 }, to: { line: 1 } }] }],
-                  }],
-                };
-              }
-              if (reaskSecondTicket) {
+              if (round > 1) {
                 assert.ok(lastReask);
                 assert.equal(existsSync(resolveTicketProvenanceVolume(TICKET, project, home).recordFile), false);
+              }
+              const invalid = invalidSessions[round - 1];
+              if (reaskSecondTicket && invalid) {
+                return {
+                  status: "completed", ticketNumber: TICKET,
+                  ticketSessions: [ticketSessions[0], { ticketNumber: secondTicket, sessions: [invalid] }],
+                };
               }
               return { status: "completed", ticketNumber: TICKET, ticketSessions };
             }),
