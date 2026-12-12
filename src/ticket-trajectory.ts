@@ -19,7 +19,7 @@
  * cause via handle.closed / stop(). Caller stops the handle.
  */
 import { pageFromRows, readStateControlRowsSync } from "./run-dossier.ts";
-import { lstat, mkdir, readdir, readFile, realpath } from "node:fs/promises";
+import { lstat, mkdir, readdir, realpath } from "node:fs/promises";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -40,7 +40,9 @@ import { listBookRunDirectories, sessionDirectoryOf, subjectDirectoryOfRun, tick
 import { sitianVolumeDirectory } from "./sitian-appender.ts";
 import { isPositiveTicketNumber, readRunTicketNumber } from "./run-ticket-number.ts";
 import {
+  extractSessionModelFields,
   extractSessionTimestampSpan,
+  extractSessionUsageTotals,
   readLedgerSessionJsonl,
   type LedgerSessionRow,
 } from "./ledger-session-read.ts";
@@ -82,8 +84,6 @@ export type TicketTrajectoryPageHandle = {
    */
   stop: () => Promise<void>;
 };
-
-type SessionRow = LedgerSessionRow;
 
 /** One ledger run as loaded by the S1 tracer (shared with the S2/S3 board). */
 export type TicketTrajectoryRun = {
@@ -162,46 +162,6 @@ function attr(value: string): string {
   return escapeHtml(value);
 }
 
-function extractModelFields(rows: SessionRow[]): { model: string; provider: string; thinking: string } {
-  let model = "";
-  let provider = "";
-  let thinking = "";
-  for (const row of rows) {
-    if (row.type === "model_change") {
-      if (typeof row.provider === "string" && row.provider) provider = row.provider;
-      if (typeof row.modelId === "string" && row.modelId) model = row.modelId;
-    }
-    if (row.type === "thinking_level_change" && typeof row.thinkingLevel === "string" && row.thinkingLevel) {
-      thinking = row.thinkingLevel;
-    }
-    const message = isRecord(row.message) ? row.message : undefined;
-    if (message?.role === "assistant") {
-      if (typeof message.model === "string" && message.model) model = message.model;
-      if (typeof message.provider === "string" && message.provider) provider = message.provider;
-    }
-  }
-  return { model, provider, thinking };
-}
-
-/** Sum budget dollars and tokens from message.usage on session rows. */
-function extractUsageTotals(rows: SessionRow[]): { costUsd: number; totalTokens: number } {
-  let costUsd = 0;
-  let totalTokens = 0;
-  for (const row of rows) {
-    const message = isRecord(row.message) ? row.message : undefined;
-    const usage = message && isRecord(message.usage) ? message.usage : isRecord(row.usage) ? row.usage : undefined;
-    if (!usage) continue;
-    if (typeof usage.totalTokens === "number" && Number.isFinite(usage.totalTokens)) {
-      totalTokens += usage.totalTokens;
-    }
-    const cost = isRecord(usage.cost) ? usage.cost : undefined;
-    if (cost && typeof cost.total === "number" && Number.isFinite(cost.total)) {
-      costUsd += cost.total;
-    }
-  }
-  return { costUsd, totalTokens };
-}
-
 function wallMsBetween(startedAt: string | undefined, endedAt: string | undefined): number {
   if (!startedAt || !endedAt) return 0;
   const start = Date.parse(startedAt);
@@ -210,7 +170,7 @@ function wallMsBetween(startedAt: string | undefined, endedAt: string | undefine
   return end - start;
 }
 
-function extractTerminatingLifecycle(rows: SessionRow[]): {
+function extractTerminatingLifecycle(rows: LedgerSessionRow[]): {
   attemptCount: number;
   toolNames: string[];
   hasResult: boolean;
@@ -372,9 +332,9 @@ async function parseRunDirectory(
   const sessionDir = sessionDirectoryOf(runDir);
   const sessionFiles = await listSessionFiles(sessionDir);
   const axisLegFiles = await listAxisLegSessionFiles(sessionDir);
-  const rows: SessionRow[] = [];
+  const rows: LedgerSessionRow[] = [];
   for (const file of sessionFiles) {
-    rows.push(...(await readLedgerSessionJsonl(file)));
+    for (const row of await readLedgerSessionJsonl(file)) rows.push(row);
   }
 
   // Prefer explicit session header timestamp as start; else first record.
@@ -390,7 +350,7 @@ async function parseRunDirectory(
   if (startedAt === undefined) startedAt = parentSpan.startedAt;
   const endedAt = parentSpan.endedAt;
 
-  const parentUsage = extractUsageTotals(rows);
+  const parentUsage = extractSessionUsageTotals(rows);
   let costUsd = parentUsage.costUsd;
   let totalTokens = parentUsage.totalTokens;
   let axisWallMs = 0;
@@ -398,7 +358,7 @@ async function parseRunDirectory(
   let lastActivityAt = parentSpan.endedAt;
   for (const file of axisLegFiles) {
     const legRows = await readLedgerSessionJsonl(file);
-    const legUsage = extractUsageTotals(legRows);
+    const legUsage = extractSessionUsageTotals(legRows);
     costUsd += legUsage.costUsd;
     totalTokens += legUsage.totalTokens;
     const legSpan = extractSessionTimestampSpan(legRows);
@@ -421,7 +381,7 @@ async function parseRunDirectory(
   });
 
   // Session mechanical fields win; the invocation section fills gaps only.
-  let { model, provider, thinking } = extractModelFields(rows);
+  let { model, provider, thinking } = extractSessionModelFields(rows);
   if (invocation) {
     if (!thinking && invocation.thinking) thinking = invocation.thinking;
     if (!provider && invocation.provider) provider = invocation.provider;

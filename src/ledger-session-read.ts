@@ -183,6 +183,51 @@ export function extractSessionModelSequence(
   return ordered;
 }
 
+/** Last non-empty value of each model field in encounter order. */
+export function extractSessionModelFields(
+  rows: readonly LedgerSessionRow[],
+): { model: string; provider: string; thinking: string } {
+  let model = "";
+  let provider = "";
+  let thinking = "";
+  for (const row of rows) {
+    if (row.type === "model_change") {
+      if (typeof row.provider === "string" && row.provider) provider = row.provider;
+      if (typeof row.modelId === "string" && row.modelId) model = row.modelId;
+    }
+    if (row.type === "thinking_level_change" && typeof row.thinkingLevel === "string" && row.thinkingLevel) {
+      thinking = row.thinkingLevel;
+    }
+    const message = isRecord(row.message) ? row.message : undefined;
+    if (message?.role === "assistant") {
+      if (typeof message.model === "string" && message.model) model = message.model;
+      if (typeof message.provider === "string" && message.provider) provider = message.provider;
+    }
+  }
+  return { model, provider, thinking };
+}
+
+/** Sum message usage, falling back to row-level usage when absent. */
+export function extractSessionUsageTotals(
+  rows: readonly LedgerSessionRow[],
+): { costUsd: number; totalTokens: number } {
+  let costUsd = 0;
+  let totalTokens = 0;
+  for (const row of rows) {
+    const message = isRecord(row.message) ? row.message : undefined;
+    const usage = message && isRecord(message.usage) ? message.usage : isRecord(row.usage) ? row.usage : undefined;
+    if (!usage) continue;
+    if (typeof usage.totalTokens === "number" && Number.isFinite(usage.totalTokens)) {
+      totalTokens += usage.totalTokens;
+    }
+    const cost = isRecord(usage.cost) ? usage.cost : undefined;
+    if (cost && typeof cost.total === "number" && Number.isFinite(cost.total)) {
+      costUsd += cost.total;
+    }
+  }
+  return { costUsd, totalTokens };
+}
+
 /** First line of a bash `command` argument (sole owner of this summary). */
 export function bashCommandFirstLine(command: string): string {
   const match = /^[^\r\n]*/.exec(command);

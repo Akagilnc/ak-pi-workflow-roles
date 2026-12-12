@@ -360,7 +360,7 @@ export async function reprojectTicketProvenanceBatch(input: {
         session: ticket.sessions[s]!,
         ...(input.home === undefined ? {} : { home: input.home }),
       });
-      entries.push(...projected.entries);
+      for (const entry of projected.entries) entries.push(entry);
     }
     projections.push({ ticket, recordInput, entries });
   }
