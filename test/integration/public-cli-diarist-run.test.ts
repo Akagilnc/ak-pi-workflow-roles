@@ -429,6 +429,7 @@ test("ak-role diarist partitions one multi-ticket submission by its submitted bo
     ];
     async function run(runId: string, reaskSecondTicket = false) {
       const { io, stdout } = captureIo();
+      let rounds = 0;
       const result = await runAkRole(
         ["diarist", "--model", "test/caller-seat:high", "--project", project, `整理 #${TICKET} 和 #${secondTicket} 起居录`],
         {
@@ -437,6 +438,7 @@ test("ak-role diarist partitions one multi-ticket submission by its submitted bo
           roleTurnHost: roleTurnHostFromLegacyPiRunner({
             packageRoot, principalAuthority: immutablePrincipalAuthority,
             piRunner: diaristEnvelopeRunner((round: number, lastReask?: string) => {
+              rounds = round;
               if (round > 1) {
                 assert.ok(lastReask);
                 assert.equal(existsSync(resolveTicketProvenanceVolume(TICKET, project, home).recordFile), false);
@@ -455,6 +457,8 @@ test("ak-role diarist partitions one multi-ticket submission by its submitted bo
       );
       assert.equal(result.exitCode, 0, stdout.join("") || "multi-ticket diarist failed");
       assert.equal(result.terminal?.roleOutcome.kind, "accepted");
+      // Missing file and missing endpoint each reask once before the valid bounds land.
+      assert.equal(rounds, reaskSecondTicket ? invalidSessions.length + 1 : 1);
     }
     await run("01a0diar00-0000-7000-8000-000000000111", true);
     const first = await readTicketProvenance(TICKET, project, home);
