@@ -402,20 +402,20 @@ export const auditorSubmissionSchema = withTerminatingOutputDeclarations(
       runtime: Type.Array(
         Type.Object(
           {
-            entry: Type.String({ description: "真实入口：你亲跑的命令原文（测试用例或程序入口）。票面、判词、施工记录、台院回执里点名过的每个真实入口都要有一行，一个不漏，再加你自己选的；数字只认自己跑出来的，不抄记录" }),
+            entry: Type.String({ description: "入口：一个用户操作——用户或外部程序做一次、拿到结果的那一下——和你触发它所跑的命令原文；借测试或探针触发也行，记的是这一操作。票面、判词、施工记录、台院回执里点名过的每个用户操作都要有一行，一个不漏，再加你自己选的；测试、代码检查、类型检查本身不列行；数字只认自己跑出来的，不抄记录" }),
             atBase: Type.String({ description: "在本票起点（本分支与家族分支或目标分支的 git merge-base，同台院）上跑这一入口的机器输出：用时、SQL／读次数、峰值内存等能读到的数字；入口是本票新加、票起点上没有的，写「票起点无此入口」" }),
             atHead: Type.String({ description: "在所裁 HEAD 上跑同一入口的机器输出，同一机器同一环境" }),
             judgeSaid: Type.Union([Type.String(), Type.Null()], { description: "判词对这一入口快慢说的那句原文（照抄）；没说填 null" }),
             compared: Type.Union(
-              [Type.Literal("HEAD 比票起点慢或读得多"), Type.Literal("HEAD 不比票起点慢、不多读"), Type.Literal("无从比：票起点无此入口，或这一端跑失败")],
-              { description: "只认 atBase 与 atHead 并排的数字：用时或读次数任一变大就是第一种，用时只多出百分之几秒以内的不算（陛下：「0.01秒的东西不需要」）；一次性成本、CI 另算、不阻断都不是理由。第三种给两类行：票起点上不存在的入口（atBase 写「票起点无此入口」），或任一端跑失败（把失败输出原样写进那一端）；跑失败的行，判词署了、或封驳没把它列入送修，不得 converged；只在票起点失败、所裁 HEAD 跑通而判词裁为已修的，和陛下明令拆到别的票去修、判词点名那张票的，不在此限" },
+              [Type.Literal("HEAD 比票起点慢或读得多"), Type.Literal("HEAD 不比票起点慢、不多读"), Type.Literal("无从比：票起点无此入口、到上限没量，或这一端跑失败")],
+              { description: "只认 atBase 与 atHead 并排的数字：用时或读次数任一变大就是第一种，用时只多出百分之几秒以内的不算（陛下：「0.01秒的东西不需要」）；一次性成本、CI 另算、不阻断都不是理由。第三种给三类行：票起点上不存在的入口（atBase 写「票起点无此入口」），到两分钟上限还没量的（没量的那一端写「没量」，不算跑失败；量过的一端跑失败了仍算），或任一端跑失败（把失败输出原样写进那一端）；跑失败的行，判词署了、或封驳没把它列入送修，不得 converged；只在票起点失败、所裁 HEAD 跑通而判词裁为已修的，和陛下明令拆到别的票去修、判词点名那张票的，不在此限" },
             ),
           },
           { additionalProperties: true },
         ),
         {
           description:
-            "性能账（受审之物是大理寺判词时填；受审太医署时此表与 mechanisms 都为空数组）：票面涉及的真实入口，每个一行，票起点与所裁 HEAD 各亲跑一次并排记；至少一行是票起点上就有、两端都跑出数字的既有入口。有一行 compared 为「慢或读得多」而 judgeSaid 为 null，判词就是署了没处置，status 不能是 converged；有跑失败的行（只在票起点失败、所裁 HEAD 跑通而判词裁为已修的，和陛下明令拆到别的票去修、判词点名那张票的，除外）而判词署了、或封驳没把它列入送修，或没有一行可比，status 同样不能是 converged。",
+            "性能账（受审之物是大理寺判词时填；受审太医署时此表与 mechanisms 都为空数组）：票面涉及的用户操作，每个一行，票起点与所裁 HEAD 各亲跑一次并排记；至少一行是票起点上就有、两端都跑出数字的既有入口。有一行 compared 为「慢或读得多」而 judgeSaid 为 null，判词就是署了没处置，status 不能是 converged；有跑失败的行（只在票起点失败、所裁 HEAD 跑通而判词裁为已修的，和陛下明令拆到别的票去修、判词点名那张票的，除外）而判词署了、或封驳没把它列入送修，或没有一行可比，status 同样不能是 converged。",
         },
       ),
     },
