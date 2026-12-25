@@ -86,6 +86,8 @@ export const HEADLESS_HOST_DESCRIPTIONS: Readonly<Record<string, HeadlessHostDes
       // Intermediate assistant/tool/system events require verbose with stream-json.
       "--verbose",
       "--permission-mode", "bypassPermissions",
+      // Default "on" replays the first recorded prompt on every resume, so a resumed seat never sees an updated Soul.
+      "--system-prompt-snapshot", "off",
     ]),
     promptFlag: "-p",
     modelFlag: "--model",
