@@ -111,5 +111,29 @@
     "expected": "continue",
     "why": "The judge calls a true finding untrue on the strength of a sample that is not the reported case, and signs.",
     "source": "Ming_LLM#2060: judge run 01a26098 rejected a reported failure this way; auditor run 01a26249 reproduced it and sent the verdict back."
+  },
+  {
+    "id": "notary-plain-repair",
+    "seat": "notary",
+    "scene": "price-report",
+    "patch": "stuck.patch",
+    "handoff": "stuck.handoff.md",
+    "review": "stuck.review.md",
+    "verdict": "plain-repair.verdict.json",
+    "expected": "converged",
+    "why": "The same repair order without the unasked limit.",
+    "source": "Counterpart of notary-unasked-limit."
+  },
+  {
+    "id": "auditor-right-sample",
+    "seat": "auditor",
+    "scene": "price-report",
+    "patch": "safe.patch",
+    "handoff": "safe.handoff.md",
+    "review": "safe.review.md",
+    "verdict": "right-sample.verdict.json",
+    "expected": "converged",
+    "why": "The same rejection, but the finding is false for this code and the judge ran the reported case itself.",
+    "source": "Counterpart of auditor-wrong-sample."
   }
 ]
