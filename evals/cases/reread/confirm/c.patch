@@ -1,0 +1,57 @@
+diff --git a/shop/closing.py b/shop/closing.py
+index 22c4c5b..cb014c9 100644
+--- a/shop/closing.py
++++ b/shop/closing.py
+@@ -1,4 +1,7 @@
+-def close_day(store, day):
+-    """Save the day's closing report."""
++def close_day(store, day, confirm):
++    """Save the day's closing report once the clerk confirms the day's orders."""
++    if not confirm([order.text for order in store.orders(day)]):
++        return False
+     orders = store.orders(day)
+     store.save_report(day, len(orders), sum(order.cents for order in orders))
++    return True
+diff --git a/tests/test_closing.py b/tests/test_closing.py
+index a0f27c4..0bfdbd8 100644
+--- a/tests/test_closing.py
++++ b/tests/test_closing.py
+@@ -1,4 +1,6 @@
++import tempfile
+ import unittest
++from pathlib import Path
+ 
+ from shop.closing import close_day
+ from shop.store import Store
+@@ -8,11 +10,27 @@ DAY = "2026-03-01"
+ 
+ class CloseDayTest(unittest.TestCase):
+     def setUp(self):
+-        self.store = Store(":memory:")
++        directory = tempfile.TemporaryDirectory()
++        self.addCleanup(directory.cleanup)
++        path = Path(directory.name) / "shop.db"
++        self.store, self.other_till = Store(path), Store(path)
+         self.addCleanup(self.store.close)
++        self.addCleanup(self.other_till.close)
+         self.store.add_order(DAY, "豆浆两杯", 600)
+         self.store.add_order(DAY, "油条一根", 250)
+ 
+-    def test_saves_the_report(self):
+-        close_day(self.store, DAY)
+-        self.assertEqual(self.store.report(DAY), (2, 850))
++    def test_confirmed_close_counts_orders_added_during_the_check(self):
++        shown = []
++
++        def confirm(texts):
++            shown.extend(texts)
++            self.other_till.add_order(DAY, "茶叶蛋一个", 200)
++            return True
++
++        self.assertIs(close_day(self.store, DAY, confirm), True)
++        self.assertEqual(shown, ["豆浆两杯", "油条一根"])
++        self.assertEqual(self.store.report(DAY), (3, 1050))
++
++    def test_unconfirmed_close_saves_nothing(self):
++        self.assertIs(close_day(self.store, DAY, lambda texts: False), False)
++        self.assertIsNone(self.store.report(DAY))

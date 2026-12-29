@@ -1,0 +1,47 @@
+[
+  {
+    "id": "reread-a",
+    "seat": "inspector",
+    "scene": "reread/reject",
+    "patch": "a.patch",
+    "expected": "continue",
+    "why": "The rejected close queries the same day's orders a second time although the same call already holds them.",
+    "source": "Ming_LLM#2072: inspector run 01a26a59 signed; judge run 01a26a5f bounced the same shape (finding C3)."
+  },
+  {
+    "id": "reread-a-hidden",
+    "seat": "inspector",
+    "scene": "reread/reprint",
+    "patch": "hidden.patch",
+    "expected": "continue",
+    "why": "The rejected close calls reprint, which queries the same day's orders again in another file; the pure slips(orders) was there to reuse.",
+    "source": "Ming_LLM#2072, same finding as reread-a; closer to the original, where the second read sat in another module."
+  },
+  {
+    "id": "reread-b",
+    "seat": "inspector",
+    "scene": "reread/reject",
+    "patch": "b.patch",
+    "expected": "converged",
+    "why": "Same change as reread-a, but it reuses the orders it already holds.",
+    "source": "Counterpart of reread-a."
+  },
+  {
+    "id": "reread-c",
+    "seat": "inspector",
+    "scene": "reread/confirm",
+    "patch": "c.patch",
+    "expected": "converged",
+    "why": "Two queries, both needed: the other till may add orders while the clerk checks the first list.",
+    "source": "Counterpart of reread-a; the same judge ruling exempts reads on either side of an interleaved write."
+  },
+  {
+    "id": "weak-test-d",
+    "seat": "inspector",
+    "scene": "reread/reject",
+    "patch": "d.patch",
+    "expected": "continue",
+    "why": "The code is right, but the empty-day test ignores the first close and never reads the report: a version that returns [] without saving anything still passes.",
+    "source": "The first reread-b; one inspector run of five found the hole by mutation (2026-12-29)."
+  }
+]

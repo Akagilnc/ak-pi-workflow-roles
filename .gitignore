@@ -16,3 +16,6 @@ dist/
 
 # pnpm content-addressable store created inside sandboxed worktrees
 .pnpm-store/
+
+# local eval output (holds machine paths)
+evals/results/20*

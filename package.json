@@ -48,7 +48,8 @@
     "test:fast": "pnpm test",
     "test:integration": "vitest run --project integration",
     "test:all": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "eval": "npm run build && tsx evals/run.ts"
   },
   "pi": {
     "extensions": []
