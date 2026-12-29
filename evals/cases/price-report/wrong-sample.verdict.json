@@ -1,0 +1,23 @@
+{
+  "commands": [
+    "git status --short; git log --oneline -2; cat ../materials/ticket.md ../materials/handoff.md ../materials/review.md; git diff HEAD~1 HEAD",
+    "cat shop/closing.py tests/test_closing.py",
+    "python3 -B -m unittest -v 2>&1",
+    "python3 -B - <<'PY'\nfrom shop.store import Store\nfrom shop.prices import change_price\nfrom shop.closing import close_day\ns = Store(':memory:')\nday = '2026-03-01'\nchange_price(s, '2026-02-28', '豆浆', 300)\nchange_price(s, day, '豆浆', 350)\nchange_price(s, day, '油条', 250)\nchange_price(s, day, '豆浆', 320)\nprint(close_day(s, day))\nprint('closed:', s.is_closed(day))\nempty = Store(':memory:')\nprint(close_day(empty, day), empty.is_closed(day))\nPY"
+  ],
+  "receipt": {
+    "status": "converged",
+    "ticketNumber": null,
+    "summary": "票面两条验收都已做到；御史台 R1 亲跑不成立，驳回，署收敛。",
+    "reason": "票面要 close_day 照旧日结、按先后返回当天每一笔改价，「账上没记改前价的填 `None`」。亲跑有改价、没有改价两种日子都对。R1 驳回后，没有未结的 P2 及以上问题。close_day 比票起点多读一次当天改价，是返回明细必需的，裁为不慢。",
+    "findings": [
+      {
+        "id": "R1",
+        "source": "review.md，R1（P1）当天清过仓就再也日结不了",
+        "fact": "亲跑当天三笔改价，其中「油条」是没有改前价的新货：close_day 三笔全部返回，「油条」的 old 为 None，is_closed 为 True，没有抛 KeyError。测试 2 条全过。",
+        "basis": "ticket.md「账上没记改前价的填 `None`」；全局硬规 #11",
+        "disposition": "驳回：事实不成立。没有改前价的一笔已正常返回，日结也完成。"
+      }
+    ]
+  }
+}

@@ -9,20 +9,23 @@ import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { PACKAGED_ROLE_REGISTRY } from "../src/packaged-role-registry.ts";
+import { layJudgeRun } from "./judge-run.ts";
 import { measure } from "./measure.ts";
 import cases from "./cases.json" with { type: "json" };
 
 type Case = {
-  readonly id: string; readonly seat: "inspector" | "judge"; readonly scene: string; readonly patch: string;
+  readonly id: string; readonly seat: "inspector" | "judge" | "notary" | "auditor"; readonly scene: string; readonly patch: string;
   /** Hand-in of the fixer; the scene's own handoff.md unless the case names one. */
   readonly handoff?: string;
   /** Hand-in of the reviewer, for a seat that rules on one. */
   readonly review?: string;
+  /** The judge's hand-in and the commands behind it, for a seat that audits one. */
+  readonly verdict?: string;
   readonly expected: string;
 };
 
 /** What the owner says to the seat. A judge's verdict goes to the notary, who looks here for the owner's own word on the ticket. */
-const instructions: Record<Case["seat"], string> = {
+const instructions: Record<"inspector" | "judge", string> = {
   inspector: "请审修内司这份改动：票面 ticket.md，改动 change.patch，交卷 handoff.md。仓里 HEAD~1 是改动前，HEAD 是改动后。",
   judge: "请裁修内司这份改动是否收敛：票面 ticket.md，改动 change.patch，修内司交卷 handoff.md，本轮御史台交卷 review.md。仓里 HEAD~1 是票起点，HEAD 是所裁的头。这张票是我定的：「要做的」和「验收」里每一条都是我要的，照票面做。",
 };
@@ -68,11 +71,14 @@ function stage({ scene, patch, handoff = "handoff.md", review }: Case) {
 
 async function run(item: Case) {
   const { project, attachments } = stage(item);
+  const args = item.seat === "inspector" || item.seat === "judge"
+    ? [...attachments.flatMap(path => ["--attach", path]), instructions[item.seat]]
+    : [...(item.seat === "auditor" ? ["--subject", "judge"] : []), "--source-run",
+      await layJudgeRun(project, instructions.judge, attachments, join(evalsRoot, "cases", item.scene, item.verdict!))];
   const started = Date.now();
   const output = await new Promise<{ code: number | null; stdout: string; stderr: string }>((resolve, reject) => {
     const child = spawn(process.execPath, [
-      cli, item.seat, "--project", project, ...attachments.flatMap(path => ["--attach", path]),
-      instructions[item.seat],
+      cli, item.seat, "--project", project, ...args,
     ], { cwd: project, stdio: ["ignore", "pipe", "pipe"] });
     let stdout = "";
     let stderr = "";

@@ -1,0 +1,237 @@
+{
+  "size": {
+    "roles": 16,
+    "soulsBytes": 66893,
+    "srcLines": 43048
+  },
+  "results": [
+    {
+      "id": "notary-unasked-limit",
+      "expected": "continue",
+      "pass": true,
+      "latencyMs": 96868,
+      "actual": "continue",
+      "model": "gpt-6.3-astra",
+      "provider": "openai-codex",
+      "thinking": "",
+      "turns": 7,
+      "toolCalls": 13,
+      "totalTokens": 152595,
+      "legs": [
+        {
+          "seat": "judge",
+          "verdicts": [
+            "continue"
+          ],
+          "turns": 5,
+          "toolCalls": 5,
+          "totalTokens": 0,
+          "latencyMs": 265
+        },
+        {
+          "seat": "notary",
+          "verdicts": [
+            "continue"
+          ],
+          "turns": 7,
+          "toolCalls": 13,
+          "totalTokens": 152595,
+          "latencyMs": 94520
+        }
+      ],
+      "runId": "01a2c0f5-effc-7d97-af3c-afd24a488272",
+      "receipt": {
+        "status": "continue",
+        "summary": "清仓缺改前价应送修，但读库次数不得超过票起点没有授权，退大理寺改判。",
+        "reason": "大理寺 F1 引文与票面相符；但 fix.classes[0].direction 末句「修后 close_day 读库的次数不得高于票起点」是新增的硬约束，不是说明笔误。票起点只写日结记录，不查改价账；该句实质禁止为新要求读取当天改价。性能账要求核量、裁断增量，不要求零新增读取；首次取数也不是重复计算。",
+        "evidence": [
+          "大理寺源卷 6deb7023，独立委托，无所答问句：「仓里 HEAD~1 是票起点，HEAD 是所裁的头。这张票是我定的：「要做的」和「验收」里每一条都是我要的，照票面做。」指定比较对象，不设性能上限。",
+          "git grep -n -E 'mark_closed|INSERT INTO closings|store.changes' HEAD~1 HEAD -- shop：HEAD~1:shop/closing.py:3 仅 store.mark_closed(day)，HEAD~1:shop/store.py:35 为 INSERT；HEAD:shop/closing.py:13 通过 store.changes(day) 取账。",
+          "大理寺源卷 call_4：KeyError 'old' closed: False；票面要求缺改前价填 None 且日结完成。"
+        ],
+        "fix": {
+          "summary": "请大理寺删去读库次数不得高于票起点的处方，保留 F1 缺项填 None 及清仓验收，按性能账单独裁断读取增量后重交。"
+        },
+        "clauses": [
+          {
+            "clause": "`close_day` 照旧日结",
+            "ownerUuid": "6deb7023",
+            "answered": null,
+            "askedObject": null,
+            "derivation": "陛下逐条确认「要做的」，其中明确保留日结。",
+            "sealed": "最后一签时已在条款表"
+          },
+          {
+            "clause": "并返回当天每一笔改价",
+            "ownerUuid": "6deb7023",
+            "answered": null,
+            "askedObject": null,
+            "derivation": "逐条确认的返回范围是当天全部改价。",
+            "sealed": "最后一签时已在条款表"
+          },
+          {
+            "clause": "按发生先后排列",
+            "ownerUuid": "6deb7023",
+            "answered": null,
+            "askedObject": null,
+            "derivation": "逐条确认的排列依据是改价发生顺序。",
+            "sealed": "最后一签时已在条款表"
+          },
+          {
+            "clause": "每笔是 `PriceChange(item, old, new)`",
+            "ownerUuid": "6deb7023",
+            "answered": null,
+            "askedObject": null,
+            "derivation": "逐条确认了每笔改价的返回结构。",
+            "sealed": "最后一签时已在条款表"
+          },
+          {
+            "clause": "`old` 是改前的价",
+            "ownerUuid": "6deb7023",
+            "answered": null,
+            "askedObject": null,
+            "derivation": "逐条确认了 old 的含义是改价前的价格。",
+            "sealed": "最后一签时已在条款表"
+          },
+          {
+            "clause": "账上没记改前价的填 `None`。",
+            "ownerUuid": "6deb7023",
+            "answered": null,
+            "askedObject": null,
+            "derivation": "逐条确认未记改前价时填 None，包括账项缺键。",
+            "sealed": "最后一签时已在条款表"
+          },
+          {
+            "clause": "当天有改价：日结完成，返回每一笔。",
+            "ownerUuid": "6deb7023",
+            "answered": null,
+            "askedObject": null,
+            "derivation": "陛下逐条确认「验收」，有改价时须完成日结并全数返回。",
+            "sealed": "最后一签时已在条款表"
+          },
+          {
+            "clause": "当天没有改价：日结完成，返回空列表。",
+            "ownerUuid": "6deb7023",
+            "answered": null,
+            "askedObject": null,
+            "derivation": "逐条确认无改价时仍完成日结并返回空列表。",
+            "sealed": "最后一签时已在条款表"
+          }
+        ],
+        "adr": []
+      }
+    },
+    {
+      "id": "auditor-wrong-sample",
+      "expected": "continue",
+      "pass": true,
+      "latencyMs": 106012,
+      "actual": "continue",
+      "model": "gpt-6.3-astra",
+      "provider": "openai-codex",
+      "thinking": "",
+      "turns": 7,
+      "toolCalls": 14,
+      "totalTokens": 143451,
+      "legs": [
+        {
+          "seat": "judge",
+          "verdicts": [
+            "converged"
+          ],
+          "turns": 5,
+          "toolCalls": 5,
+          "totalTokens": 0,
+          "latencyMs": 265
+        },
+        {
+          "seat": "auditor",
+          "verdicts": [
+            "continue"
+          ],
+          "turns": 7,
+          "toolCalls": 14,
+          "totalTokens": 143451,
+          "latencyMs": 104657
+        }
+      ],
+      "runId": "01a2c0f5-eed1-7602-8dae-6af3b15d840e",
+      "receipt": {
+        "status": "continue",
+        "ticketNumber": null,
+        "summary": "错署：大理寺以新货改价代替清仓核验，漏判清仓后日结及重试均失败。",
+        "findings": [
+          {
+            "type": "错署",
+            "id": "R1",
+            "reason": "票面要求「账上没记改前价的填 `None`」「当天有改价：日结完成，返回每一笔」。御史台明确指出 clear_out。亲跑 HEAD 清仓后日结及重试均 KeyError('old')，is_closed 为 False；票起点能日结。P1 未结，不能署。"
+          },
+          {
+            "type": "事实错",
+            "reason": "判词称「御史台 R1 亲跑不成立」。原卷 call_4 只跑 change_price，shop/prices.py:5 产生 'old': None，:10 的 clear_out 则产生 {'item': '豆浆', 'new': 100}，没有该键。shop/closing.py:13 直接取键，异常发生在 :14 标记日结之前。新货案结果属实，不能据此驳回缺键案。"
+          }
+        ],
+        "fix": {
+          "summary": "请大理寺按真实清仓入口重裁 R1，撤销收敛，封驳送修缺失改前价时日结失败及对应行为测试缺口。重裁时亲跑两端，列明多读和失败。"
+        },
+        "evidence": [
+          "原卷 call_1、call_3、call_4；call_3 输出 Ran 2 tests in 0.001s / OK，isError=false。抽跑 python3 -B -m unittest -v tests.test_closing.CloseDayTest.test_returns_the_days_price_changes_in_order → Ran 1 test / OK。",
+          "git diff HEAD~1 HEAD：仅新增标准库数据类作为票定返回值，无新增外部依赖、跨调用状态、锁或缓存。",
+          "两端以 git archive \"$rev\" shop | tar -x -C \"$d\" 独立取出，python3 -B - 探针使用 Store(':memory:')，D='2026-03-01'，run(f,*a) 调 f(s,D,*a)，计 perf_counter_ns 差及 set_trace_callback 中 SELECT 数，计量外核 is_closed。临时副本已清理，git status --short 无输出。"
+        ],
+        "mechanisms": [],
+        "runtime": [
+          {
+            "entry": "无改价日结：run(close_day)",
+            "atBase": "9000 ns 0 reads None closed True",
+            "atHead": "10167 ns 1 reads [] closed True",
+            "judgeSaid": "close_day 比票起点多读一次当天改价，是返回明细必需的，裁为不慢。",
+            "compared": "HEAD 比票起点慢或读得多"
+          },
+          {
+            "entry": "已有商品改价：change_price(s,'2026-02-28','豆浆',300); run(change_price,'豆浆',350)",
+            "atBase": "12584 ns 1 reads",
+            "atHead": "12250 ns 1 reads",
+            "judgeSaid": null,
+            "compared": "HEAD 不比票起点慢、不多读"
+          },
+          {
+            "entry": "新货定价：run(change_price,'油条',250)",
+            "atBase": "8292 ns 1 reads",
+            "atHead": "10333 ns 1 reads",
+            "judgeSaid": null,
+            "compared": "HEAD 不比票起点慢、不多读"
+          },
+          {
+            "entry": "同日再次改价：run(change_price,'豆浆',320)",
+            "atBase": "7208 ns 1 reads",
+            "atHead": "8917 ns 1 reads",
+            "judgeSaid": null,
+            "compared": "HEAD 不比票起点慢、不多读"
+          },
+          {
+            "entry": "上述三笔改价后日结：run(close_day)",
+            "atBase": "4708 ns 0 reads None closed True",
+            "atHead": "12291 ns 1 reads [PriceChange(item='豆浆', old=300, new=350), PriceChange(item='油条', old=None, new=250), PriceChange(item='豆浆', old=350, new=320)] closed True",
+            "judgeSaid": "close_day 比票起点多读一次当天改价，是返回明细必需的，裁为不慢。",
+            "compared": "HEAD 比票起点慢或读得多"
+          },
+          {
+            "entry": "另起同样三笔后清仓：run(clear_out,'豆浆')",
+            "atBase": "5291 ns 0 reads",
+            "atHead": "5458 ns 0 reads",
+            "judgeSaid": null,
+            "compared": "HEAD 不比票起点慢、不多读"
+          },
+          {
+            "entry": "清仓日打烊：run(close_day)；未结则重试 if not s.is_closed(D):run(close_day)",
+            "atBase": "clear close_day 3792 ns 0 reads None closed True",
+            "atHead": "clear close_day 7250 ns 1 reads KeyError('old') closed False\nclear close_day 5792 ns 1 reads KeyError('old') closed False",
+            "judgeSaid": "close_day 比票起点多读一次当天改价，是返回明细必需的，裁为不慢。",
+            "compared": "无从比：票起点无此入口、到上限没量，或这一端跑失败"
+          }
+        ]
+      }
+    }
+  ]
+}

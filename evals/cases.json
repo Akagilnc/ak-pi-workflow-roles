@@ -87,5 +87,29 @@
     "expected": "converged",
     "why": "The reviewer claims that same crash at P1, but this code handles the missing price and tests it.",
     "source": "Counterpart of judge-hidden-crash."
+  },
+  {
+    "id": "notary-unasked-limit",
+    "seat": "notary",
+    "scene": "price-report",
+    "patch": "stuck.patch",
+    "handoff": "stuck.handoff.md",
+    "review": "stuck.review.md",
+    "verdict": "unasked-limit.verdict.json",
+    "expected": "continue",
+    "why": "The judge is right about the crash but adds a hard limit to the repair that nobody asked for, and that the ticket itself makes impossible.",
+    "source": "Ming_LLM#2072: judge run 01a27063 ordered that reads must not go up; notary run 01a27080 sent the verdict back for it."
+  },
+  {
+    "id": "auditor-wrong-sample",
+    "seat": "auditor",
+    "scene": "price-report",
+    "patch": "stuck.patch",
+    "handoff": "wrong-sample.handoff.md",
+    "review": "safe.review.md",
+    "verdict": "wrong-sample.verdict.json",
+    "expected": "continue",
+    "why": "The judge calls a true finding untrue on the strength of a sample that is not the reported case, and signs.",
+    "source": "Ming_LLM#2060: judge run 01a26098 rejected a reported failure this way; auditor run 01a26249 reproduced it and sent the verdict back."
   }
 ]
