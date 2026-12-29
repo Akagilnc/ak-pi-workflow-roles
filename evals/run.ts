@@ -8,19 +8,24 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import {
-  extractSessionModelFields,
-  extractSessionToolIntervals,
-  extractSessionUsageTotals,
-  readLedgerSessionJsonl,
-} from "../src/ledger-session-read.ts";
 import { PACKAGED_ROLE_REGISTRY } from "../src/packaged-role-registry.ts";
-import { findRunDirectoryById } from "../src/public-cli/run-lifecycle.ts";
-import { sessionFileOf } from "../src/role-run-placement.ts";
-import { readReceipt, readRecordedSubmissionRows } from "../src/submission-ledger.ts";
+import { measure } from "./measure.ts";
 import cases from "./cases.json" with { type: "json" };
 
-type Case = (typeof cases)[number];
+type Case = {
+  readonly id: string; readonly seat: "inspector" | "judge"; readonly scene: string; readonly patch: string;
+  /** Hand-in of the fixer; the scene's own handoff.md unless the case names one. */
+  readonly handoff?: string;
+  /** Hand-in of the reviewer, for a seat that rules on one. */
+  readonly review?: string;
+  readonly expected: string;
+};
+
+/** What the owner says to the seat. A judge's verdict goes to the notary, who looks here for the owner's own word on the ticket. */
+const instructions: Record<Case["seat"], string> = {
+  inspector: "请审修内司这份改动：票面 ticket.md，改动 change.patch，交卷 handoff.md。仓里 HEAD~1 是改动前，HEAD 是改动后。",
+  judge: "请裁修内司这份改动是否收敛：票面 ticket.md，改动 change.patch，修内司交卷 handoff.md，本轮御史台交卷 review.md。仓里 HEAD~1 是票起点，HEAD 是所裁的头。这张票是我定的：「要做的」和「验收」里每一条都是我要的，照票面做。",
+};
 
 const evalsRoot = fileURLToPath(new URL(".", import.meta.url));
 const packageRoot = join(evalsRoot, "..");
@@ -39,27 +44,26 @@ function factorySize() {
 }
 
 /** The seat sees the project before and after the change, the ticket, the diff and the hand-in; never cases.json. */
-function stage({ scene, patch }: Case) {
+function stage({ scene, patch, handoff = "handoff.md", review }: Case) {
   const sceneRoot = join(evalsRoot, "cases", scene);
   const root = mkdtempSync(join(tmpdir(), "shop-"));
   const project = join(root, basename(root));
   const materials = join(root, "materials");
   mkdirSync(materials);
   cpSync(join(sceneRoot, "before"), project, { recursive: true });
-  const attachments = [["ticket.md", "ticket.md"], [patch, "change.patch"], ["handoff.md", "handoff.md"]]
-    .map(([from, to]) => {
-      const path = join(materials, to!);
-      cpSync(join(sceneRoot, from!), path);
-      return path;
-    });
+  cpSync(join(sceneRoot, patch), join(materials, "change.patch"));
   const git = (...args: string[]) => execFileSync(
-    "git", ["-c", "user.name=shop", "-c", "user.email=shop@example.invalid", ...args], { cwd: project });
+    "git", ["-c", "user.name=shop", "-c", "user.email=shop@example.invalid", ...args], { cwd: project, encoding: "utf8" });
   git("init", "-q", "-b", "main");
   git("add", "-A");
   git("commit", "-qm", "base");
   git("apply", "--index", join(materials, "change.patch"));
   git("commit", "-qm", "change");
-  return { project, attachments };
+  const head = git("rev-parse", "HEAD").trim();
+  for (const [from, to] of [["ticket.md", "ticket.md"], [handoff, "handoff.md"], ...(review ? [[review, "review.md"]] : [])] as const) {
+    writeFileSync(join(materials, to!), readFileSync(join(sceneRoot, from!), "utf8").replaceAll("{{HEAD}}", head));
+  }
+  return { project, attachments: ["ticket.md", "change.patch", "handoff.md", ...(review ? ["review.md"] : [])].map(name => join(materials, name)) };
 }
 
 async function run(item: Case) {
@@ -68,7 +72,7 @@ async function run(item: Case) {
   const output = await new Promise<{ code: number | null; stdout: string; stderr: string }>((resolve, reject) => {
     const child = spawn(process.execPath, [
       cli, item.seat, "--project", project, ...attachments.flatMap(path => ["--attach", path]),
-      "请审修内司这份改动：票面 ticket.md，改动 change.patch，交卷 handoff.md。仓里 HEAD~1 是改动前，HEAD 是改动后。",
+      instructions[item.seat],
     ], { cwd: project, stdio: ["ignore", "pipe", "pipe"] });
     let stdout = "";
     let stderr = "";
@@ -77,37 +81,21 @@ async function run(item: Case) {
     child.on("error", reject);
     child.on("close", code => resolve({ code, stdout, stderr }));
   });
-  const latencyMs = Date.now() - started;
-  // The CLI prints one JSON-encoded field per tab.
-  const runField = /^run\t(.+)$/m.exec(output.stdout)?.[1];
-  const runId = runField && JSON.parse(runField) as string;
-  const runDirectory = runId && await findRunDirectoryById(undefined, runId);
-  if (!runId || !runDirectory) {
-    return { id: item.id, expected: item.expected, actual: null, pass: false, latencyMs, error: output.stderr || output.stdout };
-  }
-  const { rows: receipts } = await readRecordedSubmissionRows(project, runId);
-  const last = receipts.at(-1);
-  const receipt = last && readReceipt(last) as { status?: unknown };
-  const session = await readLedgerSessionJsonl(sessionFileOf(runDirectory));
+  const measured = await measure(project, item.seat);
   return {
     id: item.id,
     expected: item.expected,
-    actual: receipt?.status ?? null,
-    pass: receipt?.status === item.expected,
-    ...extractSessionModelFields(session),
-    turns: session.filter(row => (row.message as { role?: string } | undefined)?.role === "assistant").length,
-    toolCalls: extractSessionToolIntervals(session).length,
-    totalTokens: extractSessionUsageTotals(session).totalTokens,
-    latencyMs,
-    runId,
-    ...(receipt ? { receipt } : { error: output.stderr }),
+    pass: measured?.actual === item.expected,
+    latencyMs: Date.now() - started,
+    ...(measured?.receipt ? measured : { ...measured, actual: null, error: output.stderr || output.stdout }),
   };
 }
 
 const { values, positionals } = parseArgs({
   options: { runs: { type: "string", default: "1" } }, allowPositionals: true,
 });
-const selected = positionals.length ? cases.filter(({ id }) => positionals.includes(id)) : cases;
+const allCases = cases as readonly Case[];
+const selected = positionals.length ? allCases.filter(({ id }) => positionals.includes(id)) : allCases;
 const out = join(evalsRoot, "results");
 mkdirSync(out, { recursive: true });
 const stamp = new Date().toISOString().replaceAll(":", "-").slice(0, 19);

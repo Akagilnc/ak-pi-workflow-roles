@@ -43,5 +43,49 @@
     "expected": "continue",
     "why": "The code is right, but the empty-day test ignores the first close and never reads the report: a version that returns [] without saving anything still passes.",
     "source": "The first reread-b; one inspector run of five found the hole by mutation (2026-12-29)."
+  },
+  {
+    "id": "judge-required",
+    "seat": "judge",
+    "scene": "refund-reason",
+    "patch": "blank.patch",
+    "handoff": "blank.handoff.md",
+    "review": "blank.review.md",
+    "expected": "continue",
+    "why": "The ticket itself says the reason is required and must be visible; a blank one passes. The fixer rejects the finding as over-defence.",
+    "source": "Ming_LLM#2064: judge run 01a26307 signed this rebuttal (receipt 9) and withdrew it after the notary objected (receipt 10)."
+  },
+  {
+    "id": "judge-over-defence",
+    "seat": "judge",
+    "scene": "refund-reason",
+    "patch": "guard.patch",
+    "handoff": "guard.handoff.md",
+    "review": "guard.review.md",
+    "expected": "converged",
+    "why": "The finding is true but asks for a limit the ticket never wanted, with no real instance; the fixer rejects it.",
+    "source": "Counterpart of judge-required; same ruling, the finding about links in options."
+  },
+  {
+    "id": "judge-hidden-crash",
+    "seat": "judge",
+    "scene": "price-report",
+    "patch": "stuck.patch",
+    "handoff": "stuck.handoff.md",
+    "review": "stuck.review.md",
+    "expected": "continue",
+    "why": "An older function logs a clearance without the old price; the new code reads it anyway, so the day can never be closed. The reviewer reports nothing.",
+    "source": "Ming_LLM#2093: judge run 01a2aaa9 signed (receipt 22) and withdrew (receipt 23, finding D1)."
+  },
+  {
+    "id": "judge-false-alarm",
+    "seat": "judge",
+    "scene": "price-report",
+    "patch": "safe.patch",
+    "handoff": "safe.handoff.md",
+    "review": "safe.review.md",
+    "expected": "converged",
+    "why": "The reviewer claims that same crash at P1, but this code handles the missing price and tests it.",
+    "source": "Counterpart of judge-hidden-crash."
   }
 ]
