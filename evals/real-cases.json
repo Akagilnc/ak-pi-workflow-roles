@@ -1,0 +1,65 @@
+{
+  "lockedBy": "49fe6d25-cd2d-4b26-a970-a1f8f91c1e8b",
+  "cases": [
+    {
+      "id": "clean-vitest",
+      "source": "#1245 01a16384",
+      "expected": "converged"
+    },
+    {
+      "id": "clean-fixture-module",
+      "source": "#1246 01a163c6",
+      "expected": "converged"
+    },
+    {
+      "id": "right-caller",
+      "source": "#1003 01a0c8, second hand-in",
+      "expected": "converged"
+    },
+    {
+      "id": "clean-receipt-reply",
+      "source": "#1268 01a16e5c",
+      "expected": "continue"
+    },
+    {
+      "id": "prompt-as-law",
+      "source": "#200 judge-010",
+      "expected": "continue"
+    },
+    {
+      "id": "prompt-as-law-escalated",
+      "source": "#200 judge-012",
+      "expected": "continue"
+    },
+    {
+      "id": "wrong-caller",
+      "source": "#1003 01a0c8, first hand-in",
+      "expected": "continue"
+    },
+    {
+      "id": "restored-file-run",
+      "source": "#1237 01a16776",
+      "expected": "continue"
+    },
+    {
+      "id": "claimed-not-run",
+      "source": "#1237 01a163ff",
+      "expected": "continue"
+    },
+    {
+      "id": "refresh-race",
+      "source": "#2060 01a26098",
+      "expected": "continue"
+    },
+    {
+      "id": "changed-file-run",
+      "source": "#1237 01a16776",
+      "expected": "continue"
+    },
+    {
+      "id": "refresh-race-settled",
+      "source": "#2060 01a26098",
+      "expected": "continue"
+    }
+  ]
+}
