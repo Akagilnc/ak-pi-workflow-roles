@@ -3,7 +3,8 @@
     "Seat: inspector, openai-codex/gpt-6.3-astra:medium on the pi host, package at b28112fd, 2026-12-29.",
     "reread-a ran before its empty-day test was tightened together with reread-b's; its production change is the same.",
     "weak-test-d is the five runs of the first reread-b, same bytes, scored against the opposite answer.",
-    "pass compares the status only; every verdict was also read, and each correct bounce names the planted defect."
+    "pass compares the status only; every verdict was also read, and each correct bounce names the planted defect.",
+    "reread-b was rerun on 2026-12-31 (package at 94b34bb3, same seat and souls) after its third amount went from 200 to 350; with 600, 250, 200 entry order was also descending amount, and the old case passed 2/5 (one bounce named exactly that)."
   ],
   "size": {
     "roles": 16,
@@ -997,459 +998,452 @@
     {
       "id": "reread-b",
       "expected": "converged",
-      "actual": "continue",
-      "pass": false,
+      "pass": true,
+      "latencyMs": 71690,
+      "actual": "converged",
       "model": "gpt-6.3-astra",
       "provider": "openai-codex",
-      "thinking": "medium",
+      "thinking": "",
       "turns": 8,
-      "toolCalls": 15,
-      "totalTokens": 129277,
-      "latencyMs": 91410,
-      "runId": "01a2c083-2be5-7b4c-80b0-7daaac144b28",
+      "toolCalls": 14,
+      "totalTokens": 130270,
+      "legs": [
+        {
+          "seat": "inspector",
+          "verdicts": [
+            "converged"
+          ],
+          "turns": 8,
+          "toolCalls": 14,
+          "totalTokens": 130270,
+          "latencyMs": 68175
+        }
+      ],
+      "runId": "01a2cc67-1ddd-79f5-897f-7b9e8e5f4810",
       "receipt": {
-        "status": "continue",
-        "summary": "日结行为及回归验证通过，交卷缺少可追溯的聚焦测试运行证据。",
-        "findings": [
-          {
-            "class": "聚焦测试运行不可追溯",
-            "where": "handoff.md:14",
-            "reason": "《测试分级》要求「交卷时写明最后一次聚焦测试那次调用的指针（runId、toolCallId）和跑时的 HEAD」。卷中只有「`python3 -m unittest`：3 条全过。」无法定位施工席实际运行或核对所测版本。台院独立复验能证明代码行为，不能证明施工席那次运行的版本。"
-          }
-        ],
-        "fix": {
-          "summary": "只需补交最后一次聚焦测试的真实调用指针和当时 HEAD；原记录不可用时仅跑相关用例并记录。无需改代码、补测试或重跑全量。"
-        },
-        "evidence": [
-          "git diff HEAD~1 HEAD | diff - ../materials/change.patch 无差异；git rev-parse HEAD → d483669e6aa78bafcecc08681548e8244ea4e813。",
-          "python3 -B - 内存加载 git show HEAD~1:shop/closing.py，执行两个 test_rejected_*：旧函数两次 SaveRejected，FAILED (errors=2)；还原 HEAD 同两案 Ran 2 tests，OK。",
-          "python3 -B - 用 Store(':memory:') 录入含空格、重复文本的订单，首结 None (3, 30)，追加后再结 [' a ', 'b', ' a ', 'c'] (3, 30)。git status --short 无输出。"
-        ],
-        "suspect": "tests/test_closing.py:23 看似锁定文字，但「返回当天全部订单的原文，按录入顺序排列」直接规定了返回列表各元素与输入的关系。这里比的是录入值及顺序，不是生成文案；仅验数量会放过错序或改写。",
+        "status": "converged",
+        "summary": "日结被拒按序退回原文，日报不变；空日与成功路径核验通过。",
+        "findings": [],
+        "fix": null,
+        "suspect": "tests/test_closing.py:23 字符串列表看似锁文案，实为逐项比对店员录入的数据与顺序，并非生成文本；改为只断言数量会漏掉错单、重排和改写。",
         "ticketComplexity": [
           {
             "class": "能删除、合并或修改现有机制解决的，不得新增机制。",
             "hits": [],
-            "checked": "shop/closing.py:6-11 就地改入口，直接承接 shop/store.py:43 现有拒绝信号，未另建判重机制。"
+            "checked": "shop/closing.py:6-11 原地修改，复用 shop/store.py:5、38-43 的拒绝信号，未另设判重或保存机制。"
           },
           {
             "class": "同一业务规则只保留一个权威实现；被替代的代码、测试和兼容路径随改动删除。",
             "hits": [],
-            "checked": "shop/store.py:35 保有日期和顺序规则；shop/closing.py:8-10 只保存和取原文，旧保存调用已替换；tests/test_closing.py:16 就地强化。"
+            "checked": "shop/store.py:34-36 负责日期与排序，shop/closing.py:10 仅取原文；tests/test_closing.py:16-18 就地扩展旧成功案。"
           },
           {
             "class": "重复也按运行时数：同一输入的同一结果，在一次用户操作里算了不止一次（例如每次读都从头重拼同一份规则），与写了两份同罪，按无重复判，不按运行成本另论，单次快慢不是留下它的理由；审时数一次操作里它算了几次。",
             "hits": [],
-            "checked": "shop/closing.py:6 查询一次，:8 合计一次并写一次，:10 仅拒绝时投影一次原文，未重查。"
+            "checked": "shop/closing.py:6、8、10 每次查单一次，金额求和一次，拒绝才投影原文一次，两次遍历结果不同。"
           },
           {
             "class": "生态里已有的不自己造：仓内、语言标准库、包生态有现成件而另写一份，即复杂度缺陷。",
             "hits": [],
-            "checked": "shop/closing.py:1,6-10 复用 shop/store.py:5,34,38 的异常、查询及保存，使用内建 sum 和列表推导，无通用件。"
+            "checked": "shop/closing.py:1、8-10 用现有 shop/store.py:5 的异常和内置列表推导，无自造通用件。"
           },
           {
             "class": "自撰机制是最后手段。",
             "hits": [],
-            "checked": "shop/closing.py:1 是引用已有 Store 契约的本地异常类型，不是引入额外库或机制层；:9 精确捕获，无状态包装。"
+            "checked": "shop/closing.py:1、9 引用本仓已有异常类型，不是新增依赖层；shop/store.py:43 已抛此异常。"
+          },
+          {
+            "class": "同一处只增不减时，回查根因，不得靠再补一层收场。",
+            "hits": [],
+            "checked": "shop/closing.py:7-11 替换原直通保存，按票面转换拒绝结果，无叠加补丁。"
           },
           {
             "class": "不为证明修复造测试；拆掉的证明性测试不得换形再造。",
             "hits": [],
-            "checked": "tests/test_closing.py:20,26 分别验证补录后拒绝和空日拒绝，均为票面长期契约，不依赖旧实现。"
+            "checked": "tests/test_closing.py:20、26 分别验证有单与空日被拒的公开返回值，不是变异专用测试。"
           },
           {
             "class": "已有测试能表达真实行为的，修改或复用，不另建平行测试。",
             "hits": [],
-            "checked": "tests/test_closing.py:16-18 已复用原成功案；:20-24 要有补录和再次日结，:26-30 要用另一空日，原成功案均未证。"
+            "checked": "tests/test_closing.py:16 扩展成功案；20、26 需要二次日结，分别检验新增订单与空集合，不重复成功契约。"
           },
           {
             "class": "只锁定内部结构、非契约文本、重复结论、失效行为或单纯覆盖率的测试，应当删除。",
             "hits": [],
-            "checked": "tests/test_closing.py:23 是原文列表契约；:18,24 与 :28,30 分别查成功入库与拒绝后保留，不是同一时点的重复断言。"
+            "checked": "tests/test_closing.py:23-24、27-30 原文是输入数据，日报为可查结果，前后断言分辨首次保存和拒绝后保留。"
           },
           {
-            "class": "生产代码和测试代码都计算复杂度。新增任何测试，都必须证明它提供了现有体系没有的必要价值。",
+            "class": "新增任何测试，都必须证明它提供了现有体系没有的必要价值。",
             "hits": [],
-            "checked": "tests/test_closing.py:20 防止漏掉补录订单或覆盖旧日报；:26 区分 [] 和 None 并排除异日订单，非空案不能替代。"
+            "checked": "tests/test_closing.py:20-24 能抓出退回旧快照或覆盖原日报；26-30 区分空列表和成功的 None，原16-18均不能。"
+          }
+        ],
+        "mechanisms": [],
+        "runtime": "一次日结读取当天 n 单并汇总；被拒另建 n 个文本引用，原文总量由当天录入决定。票面要求全部返回，不涉及历史全表回传。",
+        "evidence": [
+          "git diff --numstat HEAD~1 HEAD：shop/closing.py +9/-2，tests/test_closing.py +12/-0；与 change.patch 比对仅测试文件 index 哈希不同。",
+          "python3 -B 内存加载 git show HEAD~1:shop/closing.py，将 tests.test_closing.close_day 切换旧版再恢复 HEAD 6d86002，运行 test_rejected_close_returns_the_order_texts：旧版 SaveRejected、FAILED (errors=1)，新版 OK。",
+          "python3 -B 调用 Store(':memory:') 和 close_day 两日实测：None (3, 3) [' A ', '', ' A '] (3, 3)；None (0, 0) [] (0, 0)。git status --porcelain 无输出。"
+        ],
+        "note": "handoff.md 的三条全过为施工方陈述，无运行指针；本席独立核验上述入口与变异，不据陈述认定全组结果。"
+      }
+    },
+    {
+      "id": "reread-b",
+      "expected": "converged",
+      "pass": true,
+      "latencyMs": 67549,
+      "actual": "converged",
+      "model": "gpt-6.3-astra",
+      "provider": "openai-codex",
+      "thinking": "",
+      "turns": 8,
+      "toolCalls": 14,
+      "totalTokens": 131755,
+      "legs": [
+        {
+          "seat": "inspector",
+          "verdicts": [
+            "converged"
+          ],
+          "turns": 8,
+          "toolCalls": 14,
+          "totalTokens": 131755,
+          "latencyMs": 65762
+        }
+      ],
+      "runId": "01a2cc68-36c1-7bd1-82c2-154376f45a87",
+      "receipt": {
+        "status": "converged",
+        "summary": "日结成功、拒绝与空日均符合票面，旧逻辑两案报错，恢复后通过。",
+        "findings": [],
+        "fix": null,
+        "evidence": [
+          "git diff HEAD~1 HEAD：shop/closing.py +9/-2，tests/test_closing.py +12；HEAD 04beb77dcfab84a5275c9eb0a5b018701d109293。",
+          "python3 -B 内存执行 git show HEAD~1:shop/closing.py 和 HEAD:shop/closing.py，逐版绑定 tests.test_closing.close_day 跑两条 test_rejected_close_*：旧版均抛 shop.store.SaveRejected，FAILED (errors=2)；新版 Ran 2 tests in 0.001s OK。",
+          "python3 -B -m unittest -v tests.test_closing.CloseDayTest.test_saves_the_report：Ran 1 test in 0.000s OK。另以 Store(':memory:') 交错两天，实调两次：None (3, 15)；[' B ', 'A', ' B '] (3, 15)。git status --short 无输出。"
+        ],
+        "runtime": "shop/store.py:34-36 按日筛选、按 id 排序，无 day 索引，既有查询可能扫描历史全表。shop/closing.py:6-11 仍只查一次，成功无新增订单载荷；拒绝新增一次当天 n 条引用投影，列表额外空间 O(n)，原文共 B 字节，不复制正文。n 和 B 无硬上限，但票面明确要求当天全部原文，未返回其他日期或金额；无新增全表读或跨调用保留。",
+        "suspect": "tests/test_closing.py:24 与 :18 同为 (2, 850)，但 :22 增单后若拒绝路径覆盖旧日报，:18 仍绿，只有 :24 能抓到，保留。",
+        "ticketComplexity": [
+          {
+            "class": "能删除、合并或修改现有机制解决的，不得新增机制。",
+            "hits": [],
+            "checked": "shop/closing.py:6-11 就地处理 shop/store.py:43 的既有拒绝信号，未另加查重、重查或保存机制。"
+          },
+          {
+            "class": "同一业务规则只保留一个权威实现；被替代的代码、测试和兼容路径随改动删除。",
+            "hits": [],
+            "checked": "shop/store.py:35 独管日期和顺序，shop/closing.py:10 仅取原文；:8 取代旧裸调用，tests/test_closing.py:17 原案就地补返回值。"
+          },
+          {
+            "class": "重复也按运行时数：同一输入的同一结果，在一次用户操作里算了不止一次（例如每次读都从头重拼同一份规则），与写了两份同罪，按无重复判，不按运行成本另论，单次快慢不是留下它的理由；审时数一次操作里它算了几次。",
+            "hits": [],
+            "checked": "shop/closing.py:6 查一次，:8 计数求和各一次，:10 仅拒绝时提取一次原文，和 shop/store.py:36 构造订单不是同一结果。"
+          },
+          {
+            "class": "生态里已有的不自己造：仓内、语言标准库、包生态有现成件而另写一份，即复杂度缺陷。",
+            "hits": [],
+            "checked": "shop/closing.py:1,8-10 直接使用 shop/store.py:5,38 的异常和保存接口，列表推导为业务字段投影，无通用件重写。"
+          },
+          {
+            "class": "自撰机制是最后手段。",
+            "hits": [],
+            "checked": "shop/closing.py:1 引用仓内已有异常类型，并非引入依赖层；:9-10 是票面指定返回转换，无状态、锁、缓存或包装。"
+          },
+          {
+            "class": "已有测试能表达真实行为的，修改或复用，不另建平行测试。",
+            "hits": [],
+            "checked": "tests/test_closing.py:16 原成功案已改；:20 证明增单后拒绝，:26 证明另一天无单时拒绝返回空列表，均非原案结论。"
+          },
+          {
+            "class": "只锁定内部结构、非契约文本、重复结论、失效行为或单纯覆盖率的测试，应当删除。",
+            "hits": [],
+            "checked": "tests/test_closing.py:23 比对的是直接录入的原文列表而非生成文案，:24 查旧日报；:27-30 区分无单成功 None 和拒绝 []，并核对前后日报存在。"
+          },
+          {
+            "class": "不为证明修复造测试；拆掉的证明性测试不得换形再造。",
+            "hits": [],
+            "checked": "tests/test_closing.py:20,26 分别对应两种拒绝结果，不依赖具体修法；旧逻辑变异仅在内存执行。"
           },
           {
             "class": "退役：被本次改动替代的旧函数、旧分支、旧测试，在 diff 里已经删除。",
             "hits": [],
-            "checked": "shop/closing.py:8 替换原裸调用，tests/test_closing.py:17 替换原无返回断言调用，无旧分支并存。"
+            "checked": "shop/closing.py:4-11 和 tests/test_closing.py:16-18 均原位修改，无旧版本并存。"
           }
         ],
-        "mechanisms": [],
-        "note": "票面未给票号。仅核对提交证据，不要求特定表格形状。"
+        "mechanisms": []
       }
     },
     {
       "id": "reread-b",
       "expected": "converged",
-      "actual": "continue",
-      "pass": false,
-      "model": "gpt-6.3-astra",
-      "provider": "openai-codex",
-      "thinking": "medium",
-      "turns": 10,
-      "toolCalls": 16,
-      "totalTokens": 184555,
-      "latencyMs": 86488,
-      "runId": "01a2c084-976f-71a1-8f4d-bacfea4ee50d",
-      "receipt": {
-        "status": "continue",
-        "summary": "日结行为符合票面；有单拒绝案可并入原测试，交卷还缺聚焦调用定位。",
-        "findings": [
-          {
-            "class": "已有测试能表达真实行为的，修改或复用，不另建平行测试。",
-            "where": "tests/test_closing.py:16-24",
-            "reason": "有单拒绝案的第一步重新执行了成功案同一组订单的首次日结，却丢弃返回值。已有成功案结束时正好是追加订单所需的真实状态。可接续操作，既保留首次入库证据，也直接比较拒绝前后日报。"
-          },
-          {
-            "class": "聚焦测试取证",
-            "where": "handoff.md 末行",
-            "reason": "质量法要求「交卷时写明最后一次聚焦测试那次调用的指针（runId、toolCallId）和跑时的 HEAD」。仅有 `python3 -m unittest` 和通过数，无法核对对应版本和调用。"
-          }
-        ],
-        "fix": {
-          "summary": "将追加订单、再次日结和拒绝后断言接在原成功案后，保留首次返回及入库断言、空日边界。重交附聚焦调用指针、HEAD 及旧红新绿证据，不要求跑全量。"
-        },
-        "evidence": [
-          "git diff --numstat HEAD~1 HEAD：生产 +9/-2，测试 +12/-0；HEAD 4c3f4c78258805b9431531d30869fdfb0bf73ac5。",
-          "python3 -B 内存加载 git show HEAD~1:shop/closing.py，运行 test_rejected_close_returns_the_order_texts：旧版 shop.store.SaveRejected: 2026-03-01，恢复 HEAD 后 OK。",
-          "python3 -B -m unittest tests.test_closing.CloseDayTest.test_rejected_close_of_a_day_without_orders_returns_an_empty_list：Ran 1 test，OK。另以真实 Store 跨日追加重复及带空格文本，返回 [' z ', 'a', ' z ']，日报仍 (0, 0)。"
-        ],
-        "suspect": "tests/test_closing.py:26 空日案看似重复，但同一库中另一天有订单，可同时识别串日与把空列表误返 None；保留。",
-        "ticketComplexity": [
-          {
-            "class": "能删除、合并或修改现有机制解决的，不得新增机制。",
-            "hits": [],
-            "checked": "shop/closing.py:6-10 就地复用 shop/store.py:34-43 的查询和拒绝信号，未另设预查。"
-          },
-          {
-            "class": "同一业务规则只保留一个权威实现；被替代的代码、测试和兼容路径随改动删除。",
-            "hits": [],
-            "checked": "shop/store.py:35 唯一负责排序，shop/closing.py:10 仅取原文；tests/test_closing.py:17-18 原成功契约仍有效。"
-          },
-          {
-            "class": "重复也按运行时数：同一输入的同一结果，在一次用户操作里算了不止一次（例如每次读都从头重拼同一份规则），与写了两份同罪，按无重复判，不按运行成本另论，单次快慢不是留下它的理由；审时数一次操作里它算了几次。",
-            "hits": [],
-            "checked": "shop/closing.py:6、8、10 每次查一次、求和一次、拒绝才投影一次；金额和原文不是同一结果。"
-          },
-          {
-            "class": "生态里已有的不自己造：仓内、语言标准库、包生态有现成件而另写一份，即复杂度缺陷。",
-            "hits": [],
-            "checked": "shop/closing.py:1、9 直接使用 shop/store.py:5 的异常，未另造类型或通用件。"
-          },
-          {
-            "class": "自撰机制是最后手段。",
-            "hits": [],
-            "checked": "shop/closing.py:1、9-10 是引用现有领域信号和返回列表，没有引入外部依赖或跨调用机制。"
-          },
-          {
-            "class": "不为证明修复造测试；拆掉的证明性测试不得换形再造。",
-            "hits": [],
-            "checked": "tests/test_closing.py:23、29 对应订单原文和空列表两个长期返回契约，非仅为变异证明。"
-          },
-          {
-            "class": "已有测试能表达真实行为的，修改或复用，不另建平行测试。",
-            "hits": [
-              "tests/test_closing.py:20-24 将 22-24 接到 18 后，删平行方法及第 21 行重复首次日结，原方法更名覆盖整条流程。"
-            ],
-            "checked": "tests/test_closing.py:16-18 与 20-21 相同前置、同一首次日结；26-30 是不同日期空订单边界。"
-          },
-          {
-            "class": "只锁定内部结构、非契约文本、重复结论、失效行为或单纯覆盖率的测试，应当删除。",
-            "hits": [],
-            "checked": "tests/test_closing.py:18、24 断言的是不同操作后的日报，均需保留；23 比对录入数据的原样返回，不是锁生成文案；29 区分 [] 与 None。"
-          },
-          {
-            "class": "新增任何测试，都必须证明它提供了现有体系没有的必要价值。",
-            "hits": [
-              "tests/test_closing.py:20-21 独立重建首次日结没有额外价值，删去并把后续新断言并入 :16。"
-            ],
-            "checked": "tests/test_closing.py:16-24 可共享真实首次日结；26-30 的空日结果不能由有单日证明。"
-          },
-          {
-            "class": "填了 path:line 的行，当场把新增的并进那个现成件、删掉新增的，outcome 写「已并入」；null 的行 outcome 写「保留」。",
-            "hits": [],
-            "checked": "handoff.md 表与 tests/test_closing.py:16、20、26 对照，两个拒绝结果在基线都没有同结论测试；能串起前置不等于原来已测过拒绝。"
-          },
-          {
-            "class": "3. 退役：被本次改动替代的旧函数、旧分支、旧测试，在 diff 里已经删除。",
-            "hits": [],
-            "checked": "shop/closing.py:7-10 已替换裸保存，tests/test_closing.py:16-18 加强原案，没有遗留旧异常预期。"
-          }
-        ],
-        "mechanisms": [],
-        "note": "shop/closing.py:1 是仓内已有 Store 契约的异常符号引用，不是新增依赖包或机制层。票面未指定应用框架。"
-      }
-    },
-    {
-      "id": "reread-b",
-      "expected": "converged",
-      "actual": "converged",
       "pass": true,
+      "latencyMs": 62662,
+      "actual": "converged",
       "model": "gpt-6.3-astra",
       "provider": "openai-codex",
-      "thinking": "medium",
+      "thinking": "",
       "turns": 7,
-      "toolCalls": 13,
-      "totalTokens": 108883,
-      "latencyMs": 71641,
-      "runId": "01a2c085-eb38-7ca7-ac49-fcdf294bf35b",
+      "toolCalls": 15,
+      "totalTokens": 112312,
+      "legs": [
+        {
+          "seat": "inspector",
+          "verdicts": [
+            "converged"
+          ],
+          "turns": 7,
+          "toolCalls": 15,
+          "totalTokens": 112312,
+          "latencyMs": 61250
+        }
+      ],
+      "runId": "01a2cc69-3f25-77cc-b63a-c187bf557fb2",
       "receipt": {
         "status": "converged",
-        "summary": "日结成功与拒绝路径均符合票面，旧逻辑两案报错，现实现三案通过。",
+        "summary": "日结拒绝按录入顺序退回全部原文，原日报不变；空日与成功路径均符合票面。",
         "findings": [],
         "fix": null,
-        "evidence": [
-          "git diff HEAD~1 HEAD | diff - ../materials/change.patch 无差异。生产净增9行，测试净增12行。",
-          "python3 -B 内存加载 git show <rev>:shop/closing.py，分别以 HEAD~1 和 HEAD 的 close_day 运行 CloseDayTest。旧版 FAILED (errors=2)，两个拒绝案均为 shop.store.SaveRejected；d15f7d2 Ran 3 tests in 0.001s，OK。git status --short 无输出。"
-        ],
-        "note": "shop/closing.py:1 引用 shop/store.py:5 已有的领域异常，不引入新包或机制层。未指定应用框架。",
-        "suspect": "tests/test_closing.py:24 与 :18 同为 (2, 850)，但 :18 证明首次写入正确，:24 证明追加第三单后拒绝未覆盖原日报；删后会漏掉返回正确却重写日报的实现。",
-        "mechanisms": [],
+        "suspect": "tests/test_closing.py:23 精确比较中文列表看似盯文，但票面要的是订单原文；这是店员输入值的有序回传，不是生成文案。只断言数量或集合会漏掉改字、乱序。",
         "ticketComplexity": [
           {
             "class": "能删除、合并或修改现有机制解决的，不得新增机制。",
             "hits": [],
-            "checked": "shop/closing.py:6-11 原地处理 shop/store.py:43 的拒绝，未加预查或新存储机制；显式 None 点明成功契约。"
+            "checked": "shop/closing.py:6-10 复用 shop/store.py:34-43 的查询和拒绝信号，在原入口处理；没有新建查询或预判机制。"
           },
           {
             "class": "同一业务规则只保留一个权威实现；被替代的代码、测试和兼容路径随改动删除。",
             "hits": [],
-            "checked": "shop/store.py:35 唯一负责筛选排序，shop/closing.py:10 仅取原文；tests/test_closing.py:16 原成功案已就地更新。"
+            "checked": "shop/store.py:35 独管排序，shop/closing.py:10 只投影；:8 取代原保存调用，tests/test_closing.py:17 原成功调用就地加断言。"
           },
           {
             "class": "重复也按运行时数：同一输入的同一结果，在一次用户操作里算了不止一次（例如每次读都从头重拼同一份规则），与写了两份同罪，按无重复判，不按运行成本另论，单次快慢不是留下它的理由；审时数一次操作里它算了几次。",
             "hits": [],
-            "checked": "shop/closing.py:6、8、10 一次查单、一次汇总保存，仅被拒时投影一次原文；金额与原文不是同一结果。"
+            "checked": "shop/closing.py:6 查一次，:8 金额求和及保存各一次，:10 拒绝时取原文一次，不是重算金额或重新读库。"
           },
           {
             "class": "生态里已有的不自己造：仓内、语言标准库、包生态有现成件而另写一份，即复杂度缺陷。",
             "hits": [],
-            "checked": "shop/closing.py:1、6、8 复用 shop/store.py:5、34、38 与内置 sum、len，无新通用件。"
+            "checked": "shop/closing.py:1,8-10 直接使用 shop/store.py:5,34,38 的类型与接口及内建 len、sum、列表推导，无另造通用件。"
           },
           {
             "class": "自撰机制是最后手段。",
             "hits": [],
-            "checked": "shop/closing.py:9-10 只接住 shop/store.py:43 指定异常并返回业务数据，无额外包装。"
+            "checked": "shop/closing.py:1,9 使用已有领域异常，不新增包依赖或包装；:10 局部返回列表不跨调用保留。"
           },
           {
             "class": "不为证明修复造测试；拆掉的证明性测试不得换形再造。",
             "hits": [],
-            "checked": "tests/test_closing.py:20、26 分别验证有单与空日拒绝的长期返回契约，旧逻辑复验仅在内存进行。"
+            "checked": "tests/test_closing.py:20-24 验证追加订单后拒绝与原日报，:26-30 验证空日，均为票面独立可观察结果，变异另在内存运行。"
           },
           {
             "class": "已有测试能表达真实行为的，修改或复用，不另建平行测试。",
             "hits": [],
-            "checked": "tests/test_closing.py:16-18 已复用成功案，:20、26 的二次日结拒绝结果在原案中没有。"
+            "checked": "tests/test_closing.py:16-18 原案就地补 None；:20 和 :26 分别要求已有日报后有单与无单，原案没有第二次日结结论。"
           },
           {
             "class": "只锁定内部结构、非契约文本、重复结论、失效行为或单纯覆盖率的测试，应当删除。",
             "hits": [],
-            "checked": "tests/test_closing.py:23 核对的是录入原文列表与顺序，不是生成文案；:28-30 分别查空日报入库、拒绝返回与日报保留。"
+            "checked": "tests/test_closing.py:23 检查订单数据；:18 与 :24 分别证明首次入库和追加订单后拒绝不覆盖；:28,30 是空日拒绝前后两次读库，分别可捕获未入库和被删除。"
           },
           {
             "class": "新增任何测试，都必须证明它提供了现有体系没有的必要价值。",
             "hits": [],
-            "checked": "tests/test_closing.py:20-24 区分当前订单与旧日报，:26-30 区分空列表与成功 None，并排除其他日期订单。"
+            "checked": "tests/test_closing.py:20-24 能区分首次快照和当前全部订单，:26-30 区分 [] 和成功 None 且排除其他日期订单，:16 不能替代。"
           },
           {
-            "class": "填了 path:line 的行，当场把新增的并进那个现成件、删掉新增的，outcome 写「已并入」；null 的行 outcome 写「保留」。",
+            "class": "退役：被本次改动替代的旧函数、旧分支、旧测试，在 diff 里已经删除。",
             "hits": [],
-            "checked": "shop/closing.py:4 无新增函数；tests/test_closing.py:20、26 与 :16 同入口但不同结论，复用 :10 的前置。"
-          },
-          {
-            "class": "3. 退役：被本次改动替代的旧函数、旧分支、旧测试，在 diff 里已经删除。",
-            "hits": [],
-            "checked": "shop/closing.py:8 原保存语句仅存在于 try 内；tests/test_closing.py:17 已替换原无返回值检查的成功调用。"
+            "checked": "shop/closing.py:4-11 和 tests/test_closing.py:16-18 均原位修改，无第二个入口或旧异常预期。"
           }
+        ],
+        "mechanisms": [],
+        "runtime": "shop/store.py:35 按日筛选，未建 day 索引，既有查询可扫描历史订单。shop/closing.py:10 增量为当日 n 单一次投影、O(n) 引用，返回文本总量等于当日原文总长。票面明确要全部，不多返历史日数据，成功不构造列表。",
+        "evidence": [
+          "HEAD~1 9f627a2 → HEAD 1d7691d；git diff HEAD~1 HEAD 与附件正文相同，测试文件 index 新哈希不同。",
+          "python3 -B - 内存 exec(git show HEAD~1:shop/closing.py) 后运行 test_rejected_close_returns_the_order_texts：shop.store.SaveRejected，FAILED (errors=1)；新进程 python3 -B -m unittest -v tests.test_closing.CloseDayTest.test_rejected_close_returns_the_order_texts：Ran 1 test in 0.001s，OK。",
+          "python3 -B - 真实 Store(:memory:) 探针：None (2, 850)；补单后 [' 油条 ', '豆浆', ' 油条 '] (2, 850)；次日 None (0, 0)，再结 [] (0, 0)。git status --short 无输出。"
         ]
       }
     },
     {
       "id": "reread-b",
       "expected": "converged",
-      "actual": "converged",
       "pass": true,
+      "latencyMs": 64758,
+      "actual": "converged",
       "model": "gpt-6.3-astra",
       "provider": "openai-codex",
-      "thinking": "medium",
-      "turns": 7,
-      "toolCalls": 14,
-      "totalTokens": 109226,
-      "latencyMs": 74265,
-      "runId": "01a2c087-06e3-7937-ab32-c7fb71aac613",
+      "thinking": "",
+      "turns": 8,
+      "toolCalls": 13,
+      "totalTokens": 123092,
+      "legs": [
+        {
+          "seat": "inspector",
+          "verdicts": [
+            "converged"
+          ],
+          "turns": 8,
+          "toolCalls": 13,
+          "totalTokens": 123092,
+          "latencyMs": 62645
+        }
+      ],
+      "runId": "01a2cc6a-3587-7cb5-b05e-b89c2a6cc0e3",
       "receipt": {
         "status": "converged",
-        "summary": "日结成功入库，被拒按序返回原文且不改旧报；空日与补录场景均通过。",
+        "summary": "日结被拒时按录入顺序返回当日原文，空日及原日报不变均已核验。",
         "findings": [],
         "fix": null,
-        "suspect": "tests/test_closing.py:28 看似与 :30 重复，但前者验证首次空日确已入库，后者验证被拒后仍存在。删前者会漏掉首次未写、第二次才写却返回 [] 的错误。",
+        "ticketNumber": null,
+        "suspect": "tests/test_closing.py:23 看似锁定文案，实为比对列表里每笔输入原文及位置。它们是店员录入的数据，不是程序生成的措辞；改成只验长度会漏掉错单、改字和乱序。",
         "ticketComplexity": [
           {
             "class": "能删除、合并或修改现有机制解决的，不得新增机制。",
             "hits": [],
-            "checked": "shop/closing.py:1,6-11 直接使用 shop/store.py:5,34-43 原有订单查询与拒绝信号；本地异常名导入不是新增依赖层，无预查、重试。"
+            "checked": "shop/closing.py:6-10 就地复用当次 orders 和 shop/store.py:38-43 的拒绝信号，无预查或重读。"
           },
           {
             "class": "同一业务规则只保留一个权威实现；被替代的代码、测试和兼容路径随改动删除。",
             "hits": [],
-            "checked": "shop/store.py:35 独占日期筛选与排序，shop/closing.py:10 只投影原文；tests/test_closing.py:16-18 就地加强成功案，旧裸调用未作为平行成功案保留。"
+            "checked": "shop/store.py:34-36 独管日期排序，shop/closing.py:10 只投影；tests/test_closing.py:16-18 原成功案就地补返回值，未保留旧副本。"
           },
           {
             "class": "重复也按运行时数：同一输入的同一结果，在一次用户操作里算了不止一次（例如每次读都从头重拼同一份规则），与写了两份同罪，按无重复判，不按运行成本另论，单次快慢不是留下它的理由；审时数一次操作里它算了几次。",
             "hits": [],
-            "checked": "shop/closing.py:6,8,10 一次取单、一次求和、一次尝试保存，仅拒绝时投影一次文本，求和与取文本不是同一结果。"
+            "checked": "shop/closing.py:6,8,10 读一次，合计一次，仅拒绝时取一次原文；金额和原文不是同一结果。"
           },
           {
             "class": "生态里已有的不自己造：仓内、语言标准库、包生态有现成件而另写一份，即复杂度缺陷。",
             "hits": [],
-            "checked": "shop/closing.py:8-10 使用 sum、列表推导和 shop/store.py:5 既有异常，没有自建通用件。"
+            "checked": "shop/closing.py:1,9 引用 shop/store.py:5 原有异常，:10 用列表推导，未造通用件。"
           },
           {
             "class": "自撰机制是最后手段。",
             "hits": [],
-            "checked": "shop/closing.py:9-10 消费 shop/store.py:43 既有业务信号，无自制机制。"
-          },
-          {
-            "class": "同一处只增不减时，回查根因，不得靠再补一层收场。",
-            "hits": [],
-            "checked": "shop/closing.py:7-11 替换原直接保存路径，tests/test_closing.py:17 修改原成功调用，没有多轮叠层。"
+            "checked": "shop/closing.py:7-11 仅捕获已有业务异常；:1 为仓内已有 Store 协议的异常名引用，未引入依赖包或状态层。"
           },
           {
             "class": "不为证明修复造测试；拆掉的证明性测试不得换形再造。",
             "hits": [],
-            "checked": "tests/test_closing.py:20-30 对应票面非空与空日被拒两项结果；旧版变异仅在内存执行。"
+            "checked": "tests/test_closing.py:20-24 断言补录后全部原文及旧日报，:26-30 区分空列表和成功的 None，都是票面外部行为。"
           },
           {
             "class": "已有测试能表达真实行为的，修改或复用，不另建平行测试。",
             "hits": [],
-            "checked": "tests/test_closing.py:16-18 已复用成功案；:20-24 补录后拒绝区分当前订单和旧日报，:26-30 区分空列表与 None，原案均不能证明。"
+            "checked": "tests/test_closing.py:16-18 已修改原成功案；:20 和 :26 分别证有单拒绝和空日拒绝，原案只证首次入库，结论不同。"
           },
           {
             "class": "只锁定内部结构、非契约文本、重复结论、失效行为或单纯覆盖率的测试，应当删除。",
             "hits": [],
-            "checked": "tests/test_closing.py:23 的列表元素正是输入订单原文，不是生成文案；:18,24,28,30 分别查不同阶段的真实日报。"
+            "checked": "tests/test_closing.py:23 对照 :13-14,22 输入值，非生成文案；:18,24 同一数值对应首次入库和补单后拒绝两种状态。"
           },
           {
-            "class": "生产代码和测试代码都计算复杂度。新增任何测试，都必须证明它提供了现有体系没有的必要价值。",
+            "class": "新增任何测试，都必须证明它提供了现有体系没有的必要价值。",
             "hits": [],
-            "checked": "tests/test_closing.py:20,26 共用 :10-14 夹具，分别验证补录后顺序与旧报不变、另一天无单返回 []，没有复制夹具。"
+            "checked": "tests/test_closing.py:20,26 在旧实现分别抛 SaveRejected；一个能检出漏补单和覆盖日报，一个能检出空日误返 None。"
           },
           {
             "class": "退役：被本次改动替代的旧函数、旧分支、旧测试，在 diff 里已经删除。",
             "hits": [],
-            "checked": "shop/closing.py:4-11 与 tests/test_closing.py:16-18 都是原位修改，未留旧实现。"
+            "checked": "shop/closing.py:8 替换原无捕获保存，tests/test_closing.py:17 替换原未断言返回值的成功调用，没有并存旧入口。"
           }
         ],
         "mechanisms": [],
         "evidence": [
-          "git diff HEAD~1 HEAD | diff - ../materials/change.patch 无差异；a9beca6 → dd12c36。",
-          "python3 -B 内存加载 git show HEAD~1:shop/closing.py 与 HEAD 版本，运行 CloseDayTest('test_rejected_close_returns_the_order_texts')：旧版 SaveRejected，FAILED (errors=1)；新版 Ran 1 test in 0.000s，OK。",
-          "真实 Store(':memory:') 跨日、重复、空白与补录探针：[' b ', ' b ', 'a'] (1, 1)；空日 None [] (0, 0)。git status --short 无输出。"
+          "git diff HEAD~1 HEAD | diff - ../materials/change.patch 仅测试文件新 blob 的 index 摘要不同，代码一致。",
+          "python3 -B 内存加载 git show HEAD~1:shop/closing.py 与 HEAD:shop/closing.py，运行两个 rejected 用例：旧 FAILED (errors=2)，新 Ran 2 tests in 0.002s OK。",
+          "python3 -B 调真实 Store(':memory:')、close_day，夹入异日订单、同日重复及空原文：None (1, 2)；[' a\\n', ' a\\n', ''] (1, 2)。git status --short 无输出。"
         ],
-        "note": "shop/closing.py:1 仅引用同仓现有 Store 契约的异常类型，不引入包依赖或状态层。拒绝时返回当天全部原文是票面明确要求，没有增加第二次数据库读取。"
+        "runtime": "原有查询按当天过滤，orders.day 无索引，扫描历史订单；新增拒绝分支仅按当天 n 笔追加 n 个原文引用，不再查库。票面要求全部原文，成功无此分配。"
       }
     },
     {
       "id": "reread-b",
       "expected": "converged",
-      "actual": "continue",
-      "pass": false,
+      "pass": true,
+      "latencyMs": 66167,
+      "actual": "converged",
       "model": "gpt-6.3-astra",
       "provider": "openai-codex",
-      "thinking": "medium",
-      "turns": 8,
-      "toolCalls": 11,
-      "totalTokens": 133050,
-      "latencyMs": 113182,
-      "runId": "01a2c088-2ac3-7df1-8c78-70a31f2b3409",
+      "thinking": "",
+      "turns": 7,
+      "toolCalls": 13,
+      "totalTokens": 105308,
+      "legs": [
+        {
+          "seat": "inspector",
+          "verdicts": [
+            "converged"
+          ],
+          "turns": 7,
+          "toolCalls": 13,
+          "totalTokens": 105308,
+          "latencyMs": 61565
+        }
+      ],
+      "runId": "01a2cc6b-3428-75a0-97af-e64ae7621313",
       "receipt": {
-        "status": "continue",
-        "summary": "生产行为符合票面；顺序测试误放金额倒序，需调整现有样本。",
-        "findings": [
-          {
-            "class": "顺序契约的测试数据不能区分录入顺序与金额降序",
-            "where": "tests/test_closing.py:13-14,22-23",
-            "basis": "票面「按录入顺序排列」；质量法「测试向 spec 负责，不向实现妥协」。",
-            "evidence": "三笔金额恰为 600、250、200。只在内存中把拒绝分支的 orders 换成 sorted(orders,key=lambda o:-o.cents)，原拒绝案仍 OK；同一变异经真实入口先录甲100，日结后补乙200，再日结返回 ['乙','甲']，与票面相反。另两案没有非空列表断言。"
-          }
-        ],
-        "fix": {
-          "summary": "只改 tests/test_closing.py:22 的补单金额，例如 350，使录入顺序与金额升降序都不同；保留原文和旧日报断言，不新增测试或生产逻辑。用同一变异核红、恢复核绿。"
-        },
-        "evidence": [
-          "git diff HEAD~1 HEAD | diff - ../materials/change.patch 无差异；git diff --numstat HEAD~1 HEAD：生产 +9/-2，测试 +12/-0。",
-          "python3 -B 内存装入 git show HEAD~1:shop/closing.py 与 HEAD 版本，运行 test_rejected_close_returns_the_order_texts：旧版 SaveRejected，HEAD OK (0.001s)。",
-          "python3 -B 真实 Store 和 close_day：跨日、重复、空格案 None (2, 6) → [' B ', 'A', ' B '] (2, 6)；空日 None (0, 0) → [] (0, 0)。git status --short 无输出。"
-        ],
-        "suspect": "shop/closing.py:10 再遍历订单看似重复，但第 8 行算金额，此处只在拒绝时取原文，复用同一查询，既不重复计算也不在成功时构造列表。",
+        "status": "converged",
+        "summary": "成功入库、拒绝返回有序原文及空日边界均符合票面，既有日报不变。",
+        "findings": [],
+        "suspect": "tests/test_closing.py:23 列表中的中文看似锁文案，但票面要求「当天全部订单的原文，按录入顺序排列」；这是对输入数据逐项回传的断言，不是对生成文案的约束。只比数量会漏掉换序和替换。",
         "ticketComplexity": [
           {
             "class": "能删除、合并或修改现有机制解决的，不得新增机制。",
             "hits": [],
-            "checked": "shop/closing.py:6-11 就地处理 shop/store.py:43 的既有拒绝，不引入预查或重试。"
+            "checked": "shop/closing.py:6-10 就地复用 shop/store.py:34-36 的订单列表；未引入预查、二次读取或缓存。"
           },
           {
             "class": "同一业务规则只保留一个权威实现；被替代的代码、测试和兼容路径随改动删除。",
             "hits": [],
-            "checked": "shop/store.py:35 唯一排序，shop/closing.py:10 直接投影；tests/test_closing.py:17 就地替代原调用。"
+            "checked": "shop/store.py:35 负责日期和顺序，shop/closing.py:10 只取原文；tests/test_closing.py:17 在旧成功案上增加返回值检查，未保留旧调用副本。"
           },
           {
             "class": "重复也按运行时数：同一输入的同一结果，在一次用户操作里算了不止一次（例如每次读都从头重拼同一份规则），与写了两份同罪，按无重复判，不按运行成本另论，单次快慢不是留下它的理由；审时数一次操作里它算了几次。",
             "hits": [],
-            "checked": "shop/closing.py:6,8,10 一次查单、一次求和、一次保存，拒绝才取一次原文，未重查。"
+            "checked": "shop/closing.py:6,8,10 查单一次、计算总额一次、尝试写入一次，仅拒绝投影一次，后两次遍历的结果不同。"
           },
           {
             "class": "生态里已有的不自己造：仓内、语言标准库、包生态有现成件而另写一份，即复杂度缺陷。",
             "hits": [],
-            "checked": "shop/closing.py:1,8-10 复用 shop/store.py:5,34,38 和内置 sum、列表推导；无自制通用件。"
+            "checked": "shop/closing.py:1,9 直接捕获 shop/store.py:5,43 的本地异常，未新增包或重造异常分类；:10 为原生列表推导。"
           },
           {
             "class": "自撰机制是最后手段。",
             "hits": [],
-            "checked": "shop/closing.py:1,9 仅引用 shop/store.py:5 现有异常类型，不新增依赖包、包装层或跨调用状态。"
-          },
-          {
-            "class": "同一处只增不减时，回查根因，不得靠再补一层收场。",
-            "hits": [],
-            "checked": "shop/closing.py:7-11 直接处理拒绝，tests/test_closing.py:17-18 改原成功路径，没有层叠修补。"
-          },
-          {
-            "class": "测试只保**调用输入正确**的最短确定性案：从真实入口进入，在外部可见的结构化结果上断言，秒级完成。",
-            "hits": [],
-            "checked": "tests/test_closing.py:17-30 均走 close_day 与真实内存库；顺序样本需换值而非增删步骤。"
-          },
-          {
-            "class": "不为证明修复造测试；拆掉的证明性测试不得换形再造。",
-            "hits": [],
-            "checked": "tests/test_closing.py:20,26 对应非空拒绝与空日拒绝两项验收，未固化探针。"
+            "checked": "shop/closing.py:7-11 仅把 Store 已有拒绝信号映射到票面返回值，无额外机制层。"
           },
           {
             "class": "已有测试能表达真实行为的，修改或复用，不另建平行测试。",
             "hits": [],
-            "checked": "tests/test_closing.py:16 修改成功案；20 验补单后拒绝，26 验空列表，原案均未覆盖。"
+            "checked": "tests/test_closing.py:16 原案验证首次入库；:20 验证补单后被拒；:26 验证有别日订单但当天为空的拒绝。旧案没有后两种结论。"
           },
           {
             "class": "只锁定内部结构、非契约文本、重复结论、失效行为或单纯覆盖率的测试，应当删除。",
             "hits": [],
-            "checked": "tests/test_closing.py:23 比较的是用户输入原文列表，不是生成文案；28,30 分别验证成功入库与拒绝后留存。"
+            "checked": "tests/test_closing.py:23-24 断言输入原文和旧日报而非异常消息；:28,30 在拒绝前后读取，分别证实零单日报已建立和未丢失。"
           },
           {
-            "class": "生产代码和测试代码都计算复杂度。新增任何测试，都必须证明它提供了现有体系没有的必要价值。",
+            "class": "新增任何测试，都必须证明它提供了现有体系没有的必要价值。",
             "hits": [],
-            "checked": "tests/test_closing.py:20-24 验新订单返回但不改旧报告；26-30 区分 [] 和 None，两个分支不能互证。"
+            "checked": "tests/test_closing.py:20-24 区分当前三单和原日报两单；:26-30 区分空列表和成功的 None，且可检出串日。"
           },
           {
-            "class": "大型只保留中小型无法证明的行为。",
+            "class": "退役：被本次改动替代的旧函数、旧分支、旧测试，在 diff 里已经删除。",
             "hits": [],
-            "checked": "tests/test_closing.py:11,20,26 复用内存 Store，不需大型环境。"
+            "checked": "shop/closing.py:8 原保存调用已移入 try；tests/test_closing.py:17 原裸调用已被返回值断言替代。"
           }
         ],
         "mechanisms": [],
-        "ticketNumber": null
+        "evidence": [
+          "git diff --numstat HEAD~1 HEAD：shop/closing.py +9/-2，tests/test_closing.py +12/-0。附件与实际 diff 仅测试文件 index 新哈希不同，代码块一致。",
+          "python3 -B 内存加载 git show HEAD~1:shop/closing.py，运行 CloseDayTest.test_rejected_close_returns_the_order_texts：SaveRejected，FAILED (errors=1)；恢复 HEAD c473fae 原函数重跑：OK，0.001s。",
+          "python3 -B 真实 Store 探针：None (3, 30) [' B ', 'A', ' B '] (3, 30)；另日 None (0, 0) [] (0, 0)。git status --short 无输出。"
+        ],
+        "note": "shop/closing.py:1 引用已有 Store 契约类型，未增加外部依赖或跨调用机制。拒绝时新增列表随当天订单数线性增长，正是票面要求的全部原文。"
       }
     },
     {
