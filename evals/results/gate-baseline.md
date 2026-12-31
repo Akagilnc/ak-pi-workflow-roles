@@ -6,3 +6,5 @@
 | auditor-right-sample | converged | 1/1 | converged | 8 | 18 | 160448 | 109 |
 
 roles 16, souls 66893 bytes, src 43048 lines
+
+- Run with the trimmed quality law of bac99d3a, which is not on main.

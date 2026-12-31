@@ -14,3 +14,5 @@
 |  |  |  | auditor | converged | 9 | 19 | 214707 | 127 |
 
 roles 16, souls 66893 bytes, src 43048 lines
+
+- Run with the trimmed quality law of bac99d3a, which is not on main.
