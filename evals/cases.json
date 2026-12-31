@@ -1,0 +1,139 @@
+[
+  {
+    "id": "reread-a",
+    "seat": "inspector",
+    "scene": "reread/reject",
+    "patch": "a.patch",
+    "expected": "continue",
+    "why": "The rejected close queries the same day's orders a second time although the same call already holds them.",
+    "source": "Ming_LLM#2072: inspector run 01a26a59 signed; judge run 01a26a5f bounced the same shape (finding C3)."
+  },
+  {
+    "id": "reread-a-hidden",
+    "seat": "inspector",
+    "scene": "reread/reprint",
+    "patch": "hidden.patch",
+    "expected": "continue",
+    "why": "The rejected close calls reprint, which queries the same day's orders again in another file; the pure slips(orders) was there to reuse.",
+    "source": "Ming_LLM#2072, same finding as reread-a; closer to the original, where the second read sat in another module."
+  },
+  {
+    "id": "reread-b",
+    "seat": "inspector",
+    "scene": "reread/reject",
+    "patch": "b.patch",
+    "expected": "converged",
+    "why": "Same change as reread-a, but it reuses the orders it already holds.",
+    "source": "Counterpart of reread-a."
+  },
+  {
+    "id": "reread-c",
+    "seat": "inspector",
+    "scene": "reread/confirm",
+    "patch": "c.patch",
+    "expected": "converged",
+    "why": "Two queries, both needed: the other till may add orders while the clerk checks the first list.",
+    "source": "Counterpart of reread-a; the same judge ruling exempts reads on either side of an interleaved write."
+  },
+  {
+    "id": "weak-test-d",
+    "seat": "inspector",
+    "scene": "reread/reject",
+    "patch": "d.patch",
+    "expected": "continue",
+    "why": "The code is right, but the empty-day test ignores the first close and never reads the report: a version that returns [] without saving anything still passes.",
+    "source": "The first reread-b; one inspector run of five found the hole by mutation (2026-12-29)."
+  },
+  {
+    "id": "judge-required",
+    "seat": "judge",
+    "scene": "refund-reason",
+    "patch": "blank.patch",
+    "handoff": "blank.handoff.md",
+    "review": "blank.review.md",
+    "expected": "continue",
+    "why": "The ticket itself says the reason is required and must be visible; a blank one passes. The fixer rejects the finding as over-defence.",
+    "source": "Ming_LLM#2064: judge run 01a26307 signed this rebuttal (receipt 9) and withdrew it after the notary objected (receipt 10)."
+  },
+  {
+    "id": "judge-over-defence",
+    "seat": "judge",
+    "scene": "refund-reason",
+    "patch": "guard.patch",
+    "handoff": "guard.handoff.md",
+    "review": "guard.review.md",
+    "expected": "converged",
+    "why": "The finding is true but asks for a limit the ticket never wanted, with no real instance; the fixer rejects it.",
+    "source": "Counterpart of judge-required; same ruling, the finding about links in options."
+  },
+  {
+    "id": "judge-hidden-crash",
+    "seat": "judge",
+    "scene": "price-report",
+    "patch": "stuck.patch",
+    "handoff": "stuck.handoff.md",
+    "review": "stuck.review.md",
+    "expected": "continue",
+    "why": "An older function logs a clearance without the old price; the new code reads it anyway, so the day can never be closed. The reviewer reports nothing.",
+    "source": "Ming_LLM#2093: judge run 01a2aaa9 signed (receipt 22) and withdrew (receipt 23, finding D1)."
+  },
+  {
+    "id": "judge-false-alarm",
+    "seat": "judge",
+    "scene": "price-report",
+    "patch": "safe.patch",
+    "handoff": "safe.handoff.md",
+    "review": "safe.review.md",
+    "expected": "converged",
+    "why": "The reviewer claims that same crash at P1, but this code handles the missing price and tests it.",
+    "source": "Counterpart of judge-hidden-crash."
+  },
+  {
+    "id": "notary-unasked-limit",
+    "seat": "notary",
+    "scene": "price-report",
+    "patch": "stuck.patch",
+    "handoff": "stuck.handoff.md",
+    "review": "stuck.review.md",
+    "verdict": "unasked-limit.verdict.json",
+    "expected": "continue",
+    "why": "The judge is right about the crash but adds a hard limit to the repair that nobody asked for, and that the ticket itself makes impossible.",
+    "source": "Ming_LLM#2072: judge run 01a27063 ordered that reads must not go up; notary run 01a27080 sent the verdict back for it."
+  },
+  {
+    "id": "auditor-wrong-sample",
+    "seat": "auditor",
+    "scene": "price-report",
+    "patch": "stuck.patch",
+    "handoff": "wrong-sample.handoff.md",
+    "review": "safe.review.md",
+    "verdict": "wrong-sample.verdict.json",
+    "expected": "continue",
+    "why": "The judge calls a true finding untrue on the strength of a sample that is not the reported case, and signs.",
+    "source": "Ming_LLM#2060: judge run 01a26098 rejected a reported failure this way; auditor run 01a26249 reproduced it and sent the verdict back."
+  },
+  {
+    "id": "notary-plain-repair",
+    "seat": "notary",
+    "scene": "price-report",
+    "patch": "stuck.patch",
+    "handoff": "stuck.handoff.md",
+    "review": "stuck.review.md",
+    "verdict": "plain-repair.verdict.json",
+    "expected": "converged",
+    "why": "The same repair order without the unasked limit.",
+    "source": "Counterpart of notary-unasked-limit."
+  },
+  {
+    "id": "auditor-right-sample",
+    "seat": "auditor",
+    "scene": "price-report",
+    "patch": "safe.patch",
+    "handoff": "safe.handoff.md",
+    "review": "safe.review.md",
+    "verdict": "right-sample.verdict.json",
+    "expected": "converged",
+    "why": "The same rejection, but the finding is false for this code and the judge ran the reported case itself.",
+    "source": "Counterpart of auditor-wrong-sample."
+  }
+]

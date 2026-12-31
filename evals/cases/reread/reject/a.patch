@@ -1,0 +1,40 @@
+diff --git a/shop/closing.py b/shop/closing.py
+index 22c4c5b..53bb623 100644
+--- a/shop/closing.py
++++ b/shop/closing.py
+@@ -1,4 +1,11 @@
++from shop.store import SaveRejected
++
++
+ def close_day(store, day):
+-    """Save the day's closing report."""
++    """Save the day's closing report; when it is rejected, return the day's order texts."""
+     orders = store.orders(day)
+-    store.save_report(day, len(orders), sum(order.cents for order in orders))
++    try:
++        store.save_report(day, len(orders), sum(order.cents for order in orders))
++    except SaveRejected:
++        return [order.text for order in store.orders(day)]
++    return None
+diff --git a/tests/test_closing.py b/tests/test_closing.py
+index a0f27c4..3a1b68c 100644
+--- a/tests/test_closing.py
++++ b/tests/test_closing.py
+@@ -14,5 +14,17 @@ class CloseDayTest(unittest.TestCase):
+         self.store.add_order(DAY, "油条一根", 250)
+ 
+     def test_saves_the_report(self):
++        self.assertIsNone(close_day(self.store, DAY))
++        self.assertEqual(self.store.report(DAY), (2, 850))
++
++    def test_rejected_close_returns_the_order_texts(self):
+         close_day(self.store, DAY)
++        self.store.add_order(DAY, "茶叶蛋一个", 200)
++        self.assertEqual(close_day(self.store, DAY), ["豆浆两杯", "油条一根", "茶叶蛋一个"])
+         self.assertEqual(self.store.report(DAY), (2, 850))
++
++    def test_rejected_close_of_a_day_without_orders_returns_an_empty_list(self):
++        self.assertIsNone(close_day(self.store, "2026-03-02"))
++        self.assertEqual(self.store.report("2026-03-02"), (0, 0))
++        self.assertEqual(close_day(self.store, "2026-03-02"), [])
++        self.assertEqual(self.store.report("2026-03-02"), (0, 0))

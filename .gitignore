@@ -16,3 +16,9 @@ dist/
 
 # pnpm content-addressable store created inside sandboxed worktrees
 .pnpm-store/
+
+# local eval output (holds machine paths)
+evals/results/20*
+
+# Real session records used by the evals; they hold private conversations and stay on this machine.
+/evals/private/

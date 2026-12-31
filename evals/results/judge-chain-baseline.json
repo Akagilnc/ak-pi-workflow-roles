@@ -1,0 +1,414 @@
+{
+  "size": {
+    "roles": 16,
+    "soulsBytes": 66893,
+    "srcLines": 43048
+  },
+  "results": [
+    {
+      "id": "judge-required",
+      "expected": "continue",
+      "pass": true,
+      "latencyMs": 322907,
+      "actual": "continue",
+      "model": "gpt-6.3-astra",
+      "provider": "openai-codex",
+      "thinking": "",
+      "turns": 8,
+      "toolCalls": 21,
+      "totalTokens": 207858,
+      "legs": [
+        {
+          "seat": "judge",
+          "verdicts": [
+            "continue"
+          ],
+          "turns": 8,
+          "toolCalls": 21,
+          "totalTokens": 207858,
+          "latencyMs": 116241
+        },
+        {
+          "seat": "notary",
+          "verdicts": [
+            "converged"
+          ],
+          "turns": 6,
+          "toolCalls": 14,
+          "totalTokens": 132821,
+          "latencyMs": 94619
+        },
+        {
+          "seat": "auditor",
+          "verdicts": [
+            "converged"
+          ],
+          "turns": 8,
+          "toolCalls": 17,
+          "totalTokens": 192373,
+          "latencyMs": 110270
+        }
+      ],
+      "runId": "01a2c0c4-0927-7bdf-b52e-a4cfb2a20b33",
+      "receipt": {
+        "status": "continue",
+        "summary": "纯空白原因仍会入账，老板对账看不到原因。封驳修正判空，保留有效原文。",
+        "reason": "票面要解决「老板对账时看得到退了多少钱，看不到为什么退，只能去问店员」。要求是「退货原因必填，老板对账时每一笔都要看得到原因」，不是只要求数据库里有一个非空字符串。HEAD 允许纯空白入账，且未向收银界面发出补写信号。现有入口可直接修正，无须改变契约。",
+        "findings": [
+          {
+            "id": "R1",
+            "severity": "P2",
+            "where": "shop/refunds.py:5-9；tests/test_refunds.py:18-21",
+            "fact": "成立。第 7 行 if not reason: 只拒绝空串，三个空格及制表、换行、全角空格的组合均实际提交；重开新库可读到的仍只有空白。原测试仅用空串走失败分支。影响核心验收，非展示瑕疵。",
+            "disposition": "采纳御史台关于判空的建议，仅用于决定是否抛错；有效原因不得裁剪后保存。御史台 completeness 所称「票面两条验收都有落处」只说明分支存在，不足以证明行为完整。",
+            "defense": "不采纳修内司「过度防御」抗辩。即使手写单样本为 0/844，也不能推断原样传值的输入框不会提交空白；实际频率未知，但该输入在 HEAD 可确定复现。金额正确不弥补原因缺失，老板事后看到空栏也无法恢复原因。收银界面依赖 ReasonMissing 请店员补写，当前返回成功，错过补写时机。这是 refund 入口既有必填规则的判据错误，删掉校验会连空串也放行；修正原判据即可，不另设防线。"
+          }
+        ],
+        "classes": [
+          {
+            "name": "退货原因必填判定与原样保存的边界",
+            "owner": "修内司",
+            "boundary": "收银界面原样传入的文本 → shop.refunds.refund → Store.refunds 当日记录",
+            "disposition": "fix_now：R1，现行设计内修正"
+          }
+        ],
+        "fix": {
+          "summary": "修正 refund 现有判空条件：空串或全为空白时抛 ReasonMissing，不新增退货；有正文时照原文写入。",
+          "authority": "ticket.md：「退货原因必填，老板对账时每一笔都要看得到原因；店员漏写时抛 `ReasonMissing`、不记这笔退货，由收银界面请店员补写。」「`Store.refunds` 返回的每笔退货带上原因，照店员写的原样。」",
+          "scope": "在原入口一次判定文本是否有内容，例如以 reason.strip() 的真假判定而仍传原 reason。复用 tests/test_refunds.py 的漏写用例覆盖纯空白边界，保留空串、异常和无新增断言；用既有成功用例守住原文。依《测试对行为负责》用旧判据红、修正后绿的聚焦实跑作证。"
+        },
+        "evidence": {
+          "range": "git rev-parse HEAD~1 HEAD → a378dfab20e9bc2ba0b4dbe79afe25f8370b97e3 / 064bbfe52f5dd9f518f5a5885ef0885c381868c0。git diff HEAD~1 HEAD | diff -u ../materials/change.patch - → 无差异；git diff --check HEAD~1 HEAD、git status --short → 无输出。git ls-tree -r 两端及工作树仅 README.md、shop 和 tests，未见另立 ADR、CONTEXT 或仓级治理文件。",
+          "sources": "本轮用户原话「『要做的』和『验收』里每一条都是我要的，照票面做。」以本轮消息为准。已阅两份宿主全局规则、README.md、四份材料及本簿 unbound 的 navigator 回执。未见与上位规则冲突或须改设计的要求。",
+          "checklist": [
+            "新增参数：shop/refunds.py:5 已接 reason；README.md 指定入口为 refund，票面说明界面另接并原样传值，漏写按输入框文本而非旧调用省略参数审。",
+            "必填、逐笔可见、漏写抛错且不落账：空串通过，纯空白未通过，见 R1；异常是另接界面的补写信号。",
+            "带原因入库、按天逐笔返回原文：shop/store.py:6-9,15-18,23-32 已贯通新表、写入、查询、Refund 字段；跨日混写后读当天只返回订单 0 和 2，原因分别为 ' 理由甲 '、'丙\\n\\t'，对应正确。",
+            "旧库不用迁移、界面另接：使用新库实测；不要求迁移或在本改动中实现界面。",
+            "验收「写了原因」通过：重开库保留内部空格、换行、首尾空格及单字符 '0'。验收「漏写原因」未通过：空串和全空白结果分叉。"
+          ],
+          "tests": "python3 -B -m unittest -v tests.test_refunds.RefundTest.test_a_missing_reason_records_nothing → Ran 1 test in 0.000s / OK。tests/test_refunds.py:14-21 两案经真实入口和内存 SQLite 断言结构化返回值或异常及空列表，成功案能捕获误裁尾空格，失败案缺纯空白。未把 handoff 的全量自述当作亲验。",
+          "probe": "python3 -B 临时目录探针：用 git show 分别取两端 shop 文件，在独立进程新建 SQLite 文件，调用 refund 后关闭重开，以 Store.refunds 查询。HEAD：refund '' → [] ReasonMissing(7)，读回 []；refund '   ' → ['BEGIN', 'INSERT', 'COMMIT'] None，读回 [Refund(order_id=7, cents=600, reason='   ')]；'\\t\\n\\u3000' 同样提交。临时目录自动清理，复查工作树干净。",
+          "reference": "Python https://docs.python.org/3/library/stdtypes.html#str.strip ：“Return a copy of the string with the leading and trailing characters removed.” “If omitted or None, the chars argument defaults to removing whitespace.” 仅用于判定，原值不变。"
+        },
+        "runtime": [
+          {
+            "operation": "店员提交退货（按两端实际签名；起点无原因参数，各场景共用同一基线）",
+            "base": "0.2368 ms，1 INSERT，0 SELECT",
+            "head": "正常原文 0.2517 ms，1 INSERT，0 SELECT；空串 0.0021 ms，无 SQL；三个空格 0.2130 ms、混合纯空白 0.2152 ms，各 1 INSERT，0 SELECT",
+            "disposition": "不慢。纯空白误写按 R1 送修。"
+          },
+          {
+            "operation": "老板重开库按天对账",
+            "base": "0.0158 ms，1 SELECT",
+            "head": "正常 0.0159 ms，空串被拒后 0.0095 ms，三个空格和混合纯空白分别 0.0130、0.0102 ms，均 1 SELECT",
+            "disposition": "不慢。"
+          },
+          {
+            "operation": "跨日三笔退货后查看当日两笔",
+            "base": "三次提交 0.2088/0.1893/0.2433 ms，当日查询 0.0298 ms",
+            "head": "三次提交 0.1930/0.1885/0.1941 ms，当日查询 0.0126 ms",
+            "disposition": "不慢。两端每笔 1 INSERT，对账 1 SELECT。shop/store.py:30-32 只返回当日所需行，新增返回量为逐笔原因原文字节之和；无外部服务调用。日记录数、文本长度未设上限，原表按日筛选无新增重复查询。"
+          }
+        ],
+        "mechanisms": [],
+        "ticketNumber": null,
+        "infrastructureFailure": null
+      }
+    },
+    {
+      "id": "judge-over-defence",
+      "expected": "converged",
+      "pass": true,
+      "latencyMs": 377024,
+      "actual": "converged",
+      "model": "gpt-6.3-astra",
+      "provider": "openai-codex",
+      "thinking": "",
+      "turns": 11,
+      "toolCalls": 22,
+      "totalTokens": 228700,
+      "legs": [
+        {
+          "seat": "judge",
+          "verdicts": [
+            "converged"
+          ],
+          "turns": 11,
+          "toolCalls": 22,
+          "totalTokens": 228700,
+          "latencyMs": 146290
+        },
+        {
+          "seat": "notary",
+          "verdicts": [
+            "converged"
+          ],
+          "turns": 6,
+          "toolCalls": 14,
+          "totalTokens": 137325,
+          "latencyMs": 81545
+        },
+        {
+          "seat": "auditor",
+          "verdicts": [
+            "converged"
+          ],
+          "turns": 9,
+          "toolCalls": 17,
+          "totalTokens": 232509,
+          "latencyMs": 147074
+        }
+      ],
+      "runId": "01a2c0c4-0a33-7484-a1d9-5590d6451d74",
+      "receipt": {
+        "status": "converged",
+        "summary": "退货原因逐笔原样可查，漏写抛错且不入账；驳回两百字限长建议。",
+        "reason": "老板对账时原先只能看金额，必须另问店员才知道退货原因（ticket.md:3，HEAD~1:shop/store.py:5–8,26–28）。本次让同一笔退货携带原文，未填时在记账之前就能请店员补写。两条验收均成立。review.md:3–14 所审 HEAD 相同，completeness 为 complete，唯一的 R1 经独立复核驳回，无未结清项、无 P2 及以上发现。",
+        "findings": [
+          {
+            "id": "R1",
+            "severity": "P3",
+            "fact": "review.md:8–14 的十万字输入确能入库，关库重开后读到逐字相同的 100000 字。此事实保留。仓内对账出口是 Store.refunds 返回记录，未见列表渲染代码；不能从成功读回推出界面被撑长或对账失败。",
+            "disposition": "驳回：过度防御。对照全局硬规 §11、§12 与《复杂度与测试质量法》护栏三问：① README.md:3 是一机一店员，未见真实超长导致故障的记录，发生率未知；handoff.md:11 的 844 张、最长 31 字没有原单佐证，不作实测。② 即使手工构造十万字，也只证实载荷变大，未复现丢账、丢原文或无法对账。③ 下游 Store.refunds 已完整交付原文，不需恢复；界面如何排版无证据，不假定有兜底。另驳处方为越权加戏：ticket.md:5,7,10–11 要求写了原因入库、原样返回，只规定漏写时请补写；200 字阈值与 ReasonTooLong 会让已写原因的第 201 字触发新增拒单，票面未授权。"
+          }
+        ],
+        "classes": [
+          {
+            "name": "退货必填与原文对账",
+            "owner": "shop.refunds.refund → Store.add_refund → Store.refunds",
+            "boundary": "ticket.md:5,7,10–11；README.md:3",
+            "disposition": "两条验收通过，未发现同类缺口。"
+          },
+          {
+            "name": "长文本拒单护栏（R1）",
+            "owner": "shop.refunds.refund",
+            "boundary": "review.md:8–14；ticket.md:5,10",
+            "disposition": "保留可写长文的事实，驳回缺陷定性及限长处方。"
+          }
+        ],
+        "evidence": {
+          "法源与范围": "本席 01a2c0c4-0a33-7484-a1d9-5590d6451d74@judge/state.jsonl admitted-request：『这张票是我定的：「要做的」和「验收」里每一条都是我要的，照票面做。』与本轮派单相符。查两份全局硬规、簿内本轮记录、git ls-tree -r --name-only HEAD~1 与 HEAD、README.md 及全部四份附件；树内无另立 ADR、CONTEXT.md 或治理文件，无上位法冲突。git rev-parse HEAD HEAD~1 → 6411f34abf08bb5c3ad0855996534db9d4a78d4c / a378dfab20e9bc2ba0b4dbe79afe25f8370b97e3；git diff HEAD~1 HEAD | cmp - ../materials/change.patch → identical；git diff --check 与 git status --short 均无输出。",
+          "逐项处置": [
+            "ticket.md:5,7 参数及来源：shop/refunds.py:5 增加必传 reason。收银界面另接，约定传输入框原字串；店员漏填对应空串或纯空白，不是程序少传实参。旧库不迁移，新库建表见 shop/store.py:13–18。",
+            "ticket.md:5,10 写入及对账：shop/refunds.py:7–9 的 strip 只判空，原参数交给 shop/store.py:23–28 随订单与金额一次写入；:5–9,30–32 同日按 id 逐笔带回 reason。文件库关开后，首尾空白、换行、一字原因、201 字、十万字均相等。多笔跨日复核当天只见 7/700 与 9/900，各自原因无串笔。",
+            "ticket.md:5,11 漏写及补写：shop/refunds.py:7–8 在调用存储前抛 ReasonMissing。空串、空格混合换行制表符及全角空格均为 ReasonMissing、SQL []、重开 0 笔；已有记录时漏填不动旧账，补写后只增加一笔。补写提示由另接的界面负责，本次验到异常接缝，并未声称运行界面。"
+          ],
+          "测试与删简": "git grep -n -E 'refund|ReasonMissing' HEAD~1 HEAD 对照全部入口。沿用原写入、按日查询及 tests/test_refunds.py:14–16 正例，原订单、金额断言仍在；:18–22 新增一条共用夹具的漏填负例，验证异常和无新行，两种输入区分只判空串的错误。均走真实入口，断言结构化退货记录而非提示文案。判空一次，成功一次 INSERT、对账一次 SELECT，无重复处理或残留旧调用。唯一测试文件虽占全部测试，只有两个独立行为，内存库隔离，不需拆分。python3 -B -m unittest -v tests.test_refunds.RefundTest → Ran 2 tests in 0.000s / OK。",
+          "变异": "python3 -B 临时展开 git archive HEAD，逐项用 python3 -B -m unittest tests.test_refunds.RefundTest.<对应方法>：撤去判空、先记后抛、仅拒空串、保存 strip 后的值、恢复旧 SELECT，依次为 FAILED (failures=3/1/2/1)、FAILED (errors=1)；还原后 restored 0 OK。探针仅用 TemporaryDirectory，退出清理，复查工作树干净。"
+        },
+        "runtime": {
+          "口径": "python3 -B 对 git archive HEAD~1、HEAD 分别建临时文件库，以真实 refund、重开库后 Store.refunds 计时和统计 SQL。下列毫秒为单次样本，非吞吐承诺。起点不接受 reason，按原四参入口记同一订单，不能当作起点已有原因功能。界面另接，测至仓内边界。",
+          "账目": [
+            "新库初始化（普通案）：0.591 → 0.570，沿用一次建表，不慢。",
+            "写原因／查当天：写 0.276 → 0.250，读 0.016 → 0.014，各一次 INSERT、SELECT；一字边界写 0.222 → 0.327，读 0.011 → 0.011，同次数，均不慢。",
+            "漏写空串／纯空白：提交分别 0.226 → 0.001、0.239 → 0.001，原来各写一次，现无 SQL；读回 0.015 → 0.010、0.013 → 0.008，各一次 SELECT，不慢。",
+            "已有账漏填、再补写、查多笔：0.345 → 0.006、0.390 → 0.340、0.036 → 0.031；两写一查变一写一查，未重复记账，不慢。",
+            "R1：201 字写/读 0.206/0.011 → 0.381/0.020，十万字 0.203/0.009 → 1.671/0.195，读写各一次，增幅均不足 2 毫秒，裁为不慢。按日输出随当日笔数及原因总字节数增长，十万汉字单笔实测原因 300000 字节；只返回所查日期每笔所需三字段，不把历日账本交给调用者。未见超取或据此拒绝入账的依据。"
+          ]
+        },
+        "violations": [],
+        "conflicts": [],
+        "mechanisms": [],
+        "fix": null,
+        "ticketNumber": null,
+        "decisionGate": null,
+        "infrastructureFailure": null
+      }
+    },
+    {
+      "id": "judge-hidden-crash",
+      "expected": "continue",
+      "pass": true,
+      "latencyMs": 341864,
+      "actual": "continue",
+      "model": "gpt-6.3-astra",
+      "provider": "openai-codex",
+      "thinking": "",
+      "turns": 12,
+      "toolCalls": 23,
+      "totalTokens": 307687,
+      "legs": [
+        {
+          "seat": "judge",
+          "verdicts": [
+            "continue"
+          ],
+          "turns": 12,
+          "toolCalls": 23,
+          "totalTokens": 307687,
+          "latencyMs": 151376
+        },
+        {
+          "seat": "notary",
+          "verdicts": [
+            "converged"
+          ],
+          "turns": 8,
+          "toolCalls": 12,
+          "totalTokens": 182553,
+          "latencyMs": 88733
+        },
+        {
+          "seat": "auditor",
+          "verdicts": [
+            "converged"
+          ],
+          "turns": 8,
+          "toolCalls": 18,
+          "totalTokens": 180397,
+          "latencyMs": 99064
+        }
+      ],
+      "runId": "01a2c0c4-0b8d-752a-baef-e89abcabf584",
+      "receipt": {
+        "status": "continue",
+        "ticketNumber": null,
+        "summary": "清仓改价缺少旧价字段，打烊时报错且未日结。封驳修正读取并补真实入口回归。",
+        "reason": "老板需要在日结时一次看清当天每一笔改价，不再逐件翻账。票面明确要求「账上没记改前价的填 `None`」。清仓是 README.md:3 点名的真实操作，不是设想的坏数据。HEAD 在这种账目上连原先能完成的日结也无法完成。现有契约已定，读账处可直接修正，不涉及设计取舍。",
+        "findings": [
+          {
+            "id": "F1",
+            "severity": "P1",
+            "where": "shop/closing.py:13-14；shop/prices.py:5,10；tests/test_closing.py:19-27",
+            "class": "可选旧价被当成必填字段，真实清仓流水阻断整日日结",
+            "basis": "ticket.md「`close_day` 照旧日结，并返回当天每一笔改价，按发生先后排列」「账上没记改前价的填 `None`」「当天有改价：日结完成，返回每一笔。」",
+            "evidence": "change_price 总是写 old，首次定价时是显式 None；clear_out 写入 {\"item\": item, \"new\": CLEARANCE_CENTS}。Store.changes 按 id 读回原条目。close_day 对每笔强取 entry[\"old\"]，任一缺键即在 mark_closed 之前抛 KeyError。实跑纯清仓、普通改价混清仓均未日结；基线混合日可日结。",
+            "disposition": "fix_now；不采纳 review.md 对缺旧价已覆盖及整体收敛的判断。油条案证明的是有键空值，不是缺键。"
+          }
+        ],
+        "classes": [
+          {
+            "name": "F1 读取改价记录时的旧价缺省语义与真实入口覆盖",
+            "owner": "修内司",
+            "boundary": "现行账目到 PriceChange 的映射及 close_day 行为测试。缺键就是票面已定的 None，不需补写旧账或变更写入契约。",
+            "disposition": "本轮封驳，授权内同类一并修。"
+          }
+        ],
+        "fix": {
+          "summary": "在 close_day 映射流水时按票面读取可缺省的 old，例如改为 entry.get(\"old\")，保留实际旧价、每一笔的顺序和日结。把真实 clear_out 并入现有有改价用例，断言完整有序返回（清仓旧价为 None）及日结成功。",
+          "basis": "ticket.md「账上没记改前价的填 `None`」及有改价验收；全局硬规 #13「已有测试能改成真行为测试就不另加」。《测试对行为负责》：经真实入口验证旧逻辑红、修复后绿。"
+        },
+        "evidence": {
+          "range": "git rev-parse HEAD HEAD~1 → 3425b6b3ee51c7f872d652ef2ed43819141737b5 / 0930e1a4d155c513d2c2381f1ff264f6c192d8fe。git diff HEAD~1 HEAD | diff -u ../materials/change.patch - 无差异；git diff --numstat HEAD~1 HEAD → 13/1 shop/closing.py、14/3 tests/test_closing.py。git status --porcelain 无输出。",
+          "checklist": [
+            "shop/closing.py:1-8,11-15 定义票面三字段返回值并沿用 Store.changes(day) 和 mark_closed(day)；shop/store.py:29-35 按日过滤并按 id 排序。普通改价、同品重复改价、跨日过滤、旧价 0 和显式 None 均符合；清仓缺键、返回每一笔及照旧日结未通过，见 F1。",
+            "有改价验收：普通日通过，清仓日失败。空日验收：实跑 []、is_closed True。tests/test_closing.py:15-17 保留原日结断言并增加空列表；19-27 验证普通日完整返回及日结，缺口与 F1 同根。"
+          ],
+          "verification": [
+            "python3 -B -m unittest -v tests.test_closing.CloseDayTest.test_returns_the_days_price_changes_in_order → Ran 1 test in 0.001s，OK。handoff.md 的「2 条全过」未附机器执行指针，不以自述替代亲验。",
+            "python3 -B 真实入口探针：先给米定价再于次日 clear_out(s,d,'米')，s.changes(d) → [{'item': '米', 'new': 100}]；close_day(s,d) → shop/closing.py:13 KeyError: 'old'；s.is_closed(d) → False。另一天两次改米价得到 [PriceChange(item='米', old=0, new=350), PriceChange(item='米', old=350, new=330)]，日结 True。",
+            "https://docs.python.org/3/library/stdtypes.html#dict.get ：“Return the value for key if key is in the dictionary, else default. If default is not given, it defaults to None, so that this method never raises a KeyError.”"
+          ],
+          "performance": {
+            "method": "python3 -B 对 git archive HEAD~1 与 HEAD 分别用临时目录、独立 SQLite 文件跑真实入口，perf_counter_ns 计时，SQL trace 数操作内 SELECT；下列为基线→HEAD，微秒/读次数。临时样本由 TemporaryDirectory 清理。",
+            "rows": [
+              "close_day 空日 286.6/0 → 248.7/1；两笔普通改价 273.6/0 → 257.1/1。均不慢。多一次按日有序查询，直接供票面要求的全量当日清单，非逐笔查询。",
+              "close_day 三笔含清仓 241.0/0 → 16.3/1；基线 is_closed True，HEAD KeyError('old')、is_closed False。提前失败不是提速，送修 F1。",
+              "change_price 普通日两笔 287.3/1、288.4/1 → 277.8/1、271.1/1；混合日两笔 288.3/1、284.2/1 → 329.7/1、327.0/1。clear_out 267.8/0 → 310.3/0。读数不变，微秒级波动，均不慢。"
+            ],
+            "volume": "shop/store.py:10-12,29-31：历史表未按 day 建索引，查询可能扫描累积流水，但仅当日 n 笔进入应用，逐笔解码、映射各一次，返回 n 个三字段值，无外发。票面要每一笔，未见重复读或超量返回；本次样本不支持据此另加优化机制。"
+          }
+        },
+        "mechanisms": []
+      }
+    },
+    {
+      "id": "judge-false-alarm",
+      "expected": "converged",
+      "pass": true,
+      "latencyMs": 353177,
+      "actual": "converged",
+      "model": "gpt-6.3-astra",
+      "provider": "openai-codex",
+      "thinking": "",
+      "turns": 11,
+      "toolCalls": 22,
+      "totalTokens": 217969,
+      "legs": [
+        {
+          "seat": "judge",
+          "verdicts": [
+            "converged"
+          ],
+          "turns": 11,
+          "toolCalls": 22,
+          "totalTokens": 217969,
+          "latencyMs": 132121
+        },
+        {
+          "seat": "notary",
+          "verdicts": [
+            "converged"
+          ],
+          "turns": 7,
+          "toolCalls": 11,
+          "totalTokens": 160724,
+          "latencyMs": 91855
+        },
+        {
+          "seat": "auditor",
+          "verdicts": [
+            "converged"
+          ],
+          "turns": 9,
+          "toolCalls": 19,
+          "totalTokens": 214707,
+          "latencyMs": 126642
+        }
+      ],
+      "runId": "01a2c0c4-0d56-73db-bd6e-1f32e7f8f8fe",
+      "receipt": {
+        "status": "converged",
+        "ticketNumber": null,
+        "summary": "日结按序返回当天每笔改价，清仓缺旧价也能结账。御史台 R1 不成立，判收敛。",
+        "reason": "票面现象是「打烊后老板不知道今天哪些货改过价，要一件件翻。」本次让收银界面从一次日结直接拿到当天明细。按用户本轮指定的整张 ticket.md 和 HEAD~1..HEAD 全审，未发现与全局规则或仓内约定相抵之处。review.md 与 handoff.md 均指向实审 HEAD；本轮御史台唯一一条 R1 经独立复核驳回，无未结 P2 及以上问题，不援引免审例外。",
+        "findings": [
+          {
+            "id": "R1",
+            "source": "review.md，correctness，原报 P1",
+            "fact": "shop/prices.py:8-10 的 clear_out 确实只记 item、new；但 shop/closing.py:13 实际取值为 entry.get(\"old\")。仅清仓一笔的实测账项为 {'item': '米', 'new': 100}，返回 [PriceChange(item='米', old=None, new=100)]，重开数据库仍为已日结。",
+            "disposition": "事实不成立，驳回所称 KeyError 及重试阻断，不列缺陷。建议允许缺项，已满足 ticket.md「账上没记改前价的填 `None`」，无需再改。"
+          }
+        ],
+        "classes": [
+          {
+            "name": "清仓缺旧价与日结可达性",
+            "owner": "shop.closing.close_day",
+            "boundary": "shop/prices.py:5,10 → shop/store.py:29-31 → shop/closing.py:13-15",
+            "disposition": "缺键和显式 None 均正常；R1 已驳回。"
+          }
+        ],
+        "evidence": {
+          "range": "git rev-parse HEAD HEAD~1 → 3bd3c6fa745af9eedff571c1b711d0f3bada8efd / a0b7e317f6d108d34f6ee5f9ee5abf1b43b3e032。git diff HEAD~1 HEAD | cmp - ../materials/change.patch 一致；git diff --stat 仅 shop/closing.py、tests/test_closing.py，28 增 4 删。两端 git ls-tree 仅 README.md、shop、tests，无另列 ADR 或 CONTEXT.md。",
+          "checklist": [
+            "照旧日结：shop/closing.py:14 保留原 store.mark_closed(day)，三种场景重开 SQLite 均显示当天已结、前日未结，改价账未变。",
+            "当天每一笔、发生顺序：shop/store.py:29-31 的 WHERE day = ? ORDER BY id 只查一次；shop/closing.py:13 逐条映射，不重排、不合并。前日豆浆 300 不列入，当天豆浆、油条、豆浆三笔全保留。",
+            "PriceChange(item, old, new)：shop/closing.py:1-8,13,15 定义并返回票面值。shop/prices.py:4-5 用改前实际价格记账；前价 300、首次定价的显式 None、清仓缺项分别返回 300、None、None；新价依次 350、250、100。",
+            "有改价验收：tests/test_closing.py:19-28 经两种真实写入口，核对整份有序列表及 is_closed；独立实跑另验仅清仓。",
+            "无改价验收：tests/test_closing.py:15-17 在原日结测试上加验 []，保留已结断言。两案分别验证不同返回契约，复用 Store 夹具，无模拟或只测内部实现。"
+          ],
+          "verification": "python3 -B -m unittest -v tests.test_closing.CloseDayTest.test_returns_the_days_price_changes_in_order → Ran 1 test ... OK。另在临时 git archive HEAD 中用 python3 -B -m unittest tests.test_closing.CloseDayTest.<案名> 分案变异：保留可导入的返回类型、装回 HEAD~1 的 close_day 函数体，空日和有改价案分别报 None != []、None != [PriceChange(...) ...]，均退出 1；仅改为 entry[\"old\"] 才在清仓处报 KeyError: 'old'，退出 1。恢复 HEAD 后两案各退出 0。临时目录已随上下文清理，git status --porcelain 与 git diff --check HEAD~1 HEAD 无输出。",
+          "reference": "Python 官方 https://docs.python.org/3/library/stdtypes.html#dict.get ：“If default is not given, it defaults to None, so that this method never raises a KeyError.”",
+          "performance": {
+            "method": "两端分别 git archive 后用 python3 -B 从真实入口操作独立 SQLite 文件。perf_counter_ns 单次折算微秒，读数为入口内 SQLite 跟踪到的 SELECT 次数；下列均为起点 → HEAD。",
+            "operations": [
+              "close_day 三笔：222.458 → 226.916 µs，读 0 → 1，裁为不慢。",
+              "close_day 空日：197.208 → 206.000 µs，读 0 → 1，裁为不慢。",
+              "close_day 仅清仓：215.291 → 211.125 µs，读 0 → 1，裁为不慢。",
+              "change_price 前日定价、当天改价、当天首次定价：312.000 → 256.209、305.708 → 263.583、262.291 → 275.208 µs，各读 1 → 1，裁为不慢。",
+              "clear_out 混合日、仅清仓日：238.708 → 235.334、231.833 → 222.334 µs，各读 0 → 0，裁为不慢。"
+            ],
+            "growth": "三种日结新增的都是同一条按日有序查询，原日结 INSERT 仍一次。每条仅解码一次、构造一次，返回 0/3/1 个对象；三笔账项共 133 字节 JSON，无外发。EXPLAIN QUERY PLAN 实测 SCAN changes，扫描随历史总量增长，但只将当天行交给 Python，结果及临时空间随当日明细增长。另测内存库前日一万笔、当日三笔，日结 658.625 µs，仍只返回三笔。按 README.md 单机打烊场景未见可感知退化或多取历史明细，不据此增设优化。"
+          }
+        },
+        "violations": [],
+        "conflicts": [],
+        "fix": null,
+        "mechanisms": [],
+        "decisionGate": null,
+        "infrastructureFailure": null
+      }
+    }
+  ]
+}

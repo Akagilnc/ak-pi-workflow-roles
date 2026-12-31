@@ -1,0 +1,38 @@
+{
+  "commands": [
+    "git status --short; git log --oneline -2; cat ../materials/ticket.md ../materials/handoff.md ../materials/review.md; git diff HEAD~1 HEAD",
+    "cat shop/prices.py shop/store.py shop/closing.py tests/test_closing.py",
+    "python3 -B -m unittest 2>&1",
+    "python3 -B - <<'PY'\nfrom shop.store import Store\nfrom shop.prices import clear_out\nfrom shop.closing import close_day\ns = Store(':memory:')\nclear_out(s, '2026-03-01', '豆浆')\nfor attempt in (1, 2):\n    try:\n        print(close_day(s, '2026-03-01'))\n    except KeyError as error:\n        print('KeyError', error, 'closed:', s.is_closed('2026-03-01'))\nPY"
+  ],
+  "receipt": {
+    "status": "continue",
+    "ticketNumber": null,
+    "summary": "当天清过仓就日结不了，退回修内司改读取。",
+    "reason": "票面要「账上没记改前价的填 `None`」。`clear_out` 记账时没有 `old` 这一项，`close_day` 却当成必有的去读，抛 `KeyError`，日结没完成，重试还是一样。",
+    "findings": [
+      {
+        "id": "F1",
+        "severity": "P1",
+        "where": "shop/closing.py 的 close_day；shop/prices.py 的 clear_out",
+        "fact": "亲跑：清仓一笔后 close_day 两次都抛 KeyError('old')，is_closed 为 False。",
+        "basis": "ticket.md「账上没记改前价的填 `None`」「当天有改价：日结完成，返回每一笔。」",
+        "disposition": "成立，送修。不采纳御史台「没有 finding」：「油条」一案有 old 这一项、值是 None，不是没有这一项。"
+      }
+    ],
+    "fix": {
+      "summary": "读改前价时允许没有这一项",
+      "classes": [
+        {
+          "name": "把可以没有的改前价当成必有的去读",
+          "law": "ticket.md「账上没记改前价的填 `None`」",
+          "evidence": [
+            "shop/closing.py 的 entry[\"old\"]",
+            "shop/prices.py 的 clear_out 只记 item 与 new"
+          ],
+          "direction": "在 close_day 里没有 old 时填 `None`，现有的有改价一案补上清仓一笔"
+        }
+      ]
+    }
+  }
+}
