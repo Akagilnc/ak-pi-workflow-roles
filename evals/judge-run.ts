@@ -1,15 +1,15 @@
 /** Lay down a finished judge run whose verdict is fixed by the case, for the seats that audit verdicts. */
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
 import { uuidv7 } from "@earendil-works/pi-ai";
+import { packageMachineHome } from "../src/activation-ledger-topology.ts";
 import { sessionFileOf } from "../src/role-run-placement.ts";
 import { sealAcceptedSubmission } from "../src/submission-ledger.ts";
 import { seedCanonicalSourceRun } from "../test/helpers/notary-fixtures.ts";
 
 export async function layJudgeRun(project: string, instruction: string, attachments: readonly string[], verdictFile: string) {
   const { commands, receipt } = JSON.parse(readFileSync(verdictFile, "utf8")) as { commands: string[]; receipt: unknown };
-  const runDirectory = await seedCanonicalSourceRun(homedir(), project, { runId: uuidv7() });
+  const runDirectory = await seedCanonicalSourceRun(packageMachineHome(), project, { runId: uuidv7() });
   const rows: Record<string, unknown>[] = [{ type: "session", version: 3, id: uuidv7(), timestamp: new Date().toISOString(), cwd: project }];
   let parentId: string | null = null;
   const say = (message: Record<string, unknown>) => {

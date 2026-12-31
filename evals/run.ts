@@ -109,7 +109,8 @@ async function run(item: Case) {
   };
 }
 
-const allCases = cases as readonly Case[];
+// The July arm is an auditor, so it has nothing to say on the other seats' cases.
+const allCases = (cases as readonly Case[]).filter(({ seat }) => !values.july || seat === "auditor");
 const selected = positionals.length ? allCases.filter(({ id }) => positionals.includes(id)) : allCases;
 const out = join(evalsRoot, "results");
 mkdirSync(out, { recursive: true });
