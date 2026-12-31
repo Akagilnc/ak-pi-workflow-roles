@@ -11,7 +11,9 @@ import {
 
 const [arm, root, runs, ...names] = process.argv.slice(2) as [string, string, string, ...string[]];
 // "then-law" is the locked text; "changes-ruling" is the arm the owner approved on 2026-12-29, one sentence apart.
-const { createPiSoulAuditor } = await import(arm === "changes-ruling" ? "./soul-auditor-0727-changes-ruling.ts" : "./soul-auditor-0727.ts") as typeof import("./soul-auditor-0727.ts");
+const module = { "then-law": "./soul-auditor-0727.ts", "changes-ruling": "./soul-auditor-0727-changes-ruling.ts" }[arm];
+if (!module) throw new Error(`unknown arm ${arm}: use then-law or changes-ruling`);
+const { createPiSoulAuditor } = await import(module) as typeof import("./soul-auditor-0727.ts");
 const registry = new ModelRegistry(await ModelRuntime.create());
 const model = registry.find("openai-codex", "gpt-6.3-astra")!;
 const audit = createPiSoulAuditor((m, context, options) => complete(m, context, { ...options, reasoningEffort: "medium" }));

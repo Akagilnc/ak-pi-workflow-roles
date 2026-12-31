@@ -12,3 +12,4 @@ roles 16, souls 68646 bytes, src 43048 lines
 - reread-a ran before its empty-day test was tightened together with reread-b's; its production change is the same.
 - weak-test-d is the five runs of the first reread-b, same bytes, scored against the opposite answer.
 - pass compares the status only; every verdict was also read, and each correct bounce names the planted defect.
+- reread-b is in doubt: its amounts 600, 250, 200 cannot tell entry order from descending amount, and one of its three bounces names exactly that.
