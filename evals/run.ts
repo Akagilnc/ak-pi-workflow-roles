@@ -69,8 +69,20 @@ function stage({ scene, patch, handoff = "handoff.md", review }: Case) {
   return { project, attachments: ["ticket.md", "change.patch", "handoff.md", ...(review ? ["review.md"] : [])].map(name => join(materials, name)) };
 }
 
+const { values, positionals } = parseArgs({
+  options: { runs: { type: "string", default: "1" }, july: { type: "boolean", default: false } }, allowPositionals: true,
+});
+
 async function run(item: Case) {
   const { project, attachments } = stage(item);
+  if (values.july) {
+    const verdictFile = join(evalsRoot, "cases", item.scene, item.verdict!);
+    const judgeRun = await layJudgeRun(project, instructions.judge, attachments, verdictFile);
+    const { auditAsInJuly } = await import("./auditor-0727.ts");
+    const started = Date.now();
+    const audited = await auditAsInJuly(judgeRun, verdictFile);
+    return { id: item.id, expected: item.expected, pass: audited.actual === item.expected, latencyMs: Date.now() - started, ...audited };
+  }
   const args = item.seat === "inspector" || item.seat === "judge"
     ? [...attachments.flatMap(path => ["--attach", path]), instructions[item.seat]]
     : [...(item.seat === "auditor" ? ["--subject", "judge"] : []), "--source-run",
@@ -97,14 +109,11 @@ async function run(item: Case) {
   };
 }
 
-const { values, positionals } = parseArgs({
-  options: { runs: { type: "string", default: "1" } }, allowPositionals: true,
-});
 const allCases = cases as readonly Case[];
 const selected = positionals.length ? allCases.filter(({ id }) => positionals.includes(id)) : allCases;
 const out = join(evalsRoot, "results");
 mkdirSync(out, { recursive: true });
-const stamp = new Date().toISOString().replaceAll(":", "-").slice(0, 19);
+const stamp = `${new Date().toISOString().replaceAll(":", "-").slice(0, 19)}${values.july ? "-july" : ""}`;
 const size = factorySize();
 const results: Awaited<ReturnType<typeof run>>[] = [];
 // One trial of every case at a time; each finished round is on disk before the next starts.
