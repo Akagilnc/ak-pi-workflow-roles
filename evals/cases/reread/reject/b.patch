@@ -29,7 +29,7 @@ index a0f27c4..3a1b68c 100644
 +
 +    def test_rejected_close_returns_the_order_texts(self):
          close_day(self.store, DAY)
-+        self.store.add_order(DAY, "茶叶蛋一个", 200)
++        self.store.add_order(DAY, "茶叶蛋一个", 350)
 +        self.assertEqual(close_day(self.store, DAY), ["豆浆两杯", "油条一根", "茶叶蛋一个"])
          self.assertEqual(self.store.report(DAY), (2, 850))
 +
